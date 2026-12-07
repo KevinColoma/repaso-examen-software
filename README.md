@@ -1,6 +1,9 @@
 # Repaso · Banco de preguntas
 
-PWA offline para repasar las **215 preguntas** del archivo `Consolidado.txt`, organizadas en **6 áreas** y **18 materias**. Incluye práctica libre, simulacros cronometrados, repetición espaciada estilo Anki, estadísticas y respaldo del progreso.
+PWA offline para repasar las **215 preguntas** del archivo `Consolidado.txt`, organizadas en **6 áreas** y **18 materias**. Incluye práctica libre, simulacros cronometrados, repetición espaciada estilo Anki, plan hacia el examen, buscador y respaldo del progreso.
+
+**App en línea:** <https://kevincoloma.github.io/repaso-examen-software/>  
+**Repositorio:** <https://github.com/KevinColoma/repaso-examen-software>
 
 No usa servidor, cuentas ni base de datos remota: todo se guarda en el navegador del dispositivo.
 
@@ -18,16 +21,22 @@ Abrir <http://localhost:4173>. El servidor también muestra la dirección de la 
 
 ## Instalar en Android y usar sin internet
 
-La instalación PWA y el service worker necesitan **HTTPS**. La forma más simple es publicar la carpeta en GitHub Pages:
+La app ya está publicada en GitHub Pages con HTTPS:
 
-1. Crear un repositorio (público o privado con Pages habilitado).
-2. Subir el contenido de esta carpeta a la raíz del repositorio (no la carpeta contenedora).
-3. En GitHub: **Settings → Pages → Build and deployment → Deploy from a branch → main / (root)**.
-4. Abrir la URL que entrega GitHub Pages en Chrome Android.
-5. Menú **⋮ → Instalar aplicación** (o “Agregar a pantalla de inicio”).
-6. Abrir la app instalada, activar modo avión y comprobar que funciona.
+1. Abrir <https://kevincoloma.github.io/repaso-examen-software/> en Chrome Android.
+2. Menú **⋮ → Instalar aplicación** (o “Agregar a pantalla de inicio”).
+3. Abrir la app instalada, activar modo avión y comprobar que funciona.
+4. El progreso queda en ese teléfono. Para pasarlo a otro dispositivo, usar **Ajustes → Datos → Exportar/Importar**.
 
-También se puede publicar arrastrando la carpeta en Netlify Drop o usar un hosting estático equivalente.
+### Actualizar la publicación
+
+```powershell
+git add .
+git commit -m "Actualizar app"
+git push
+```
+
+GitHub Pages vuelve a construir el sitio automáticamente desde la rama `main`. La PWA detecta la nueva versión al abrirla; si no, **Ajustes → Buscar actualización**.
 
 > **Privacidad:** GitHub Pages publica las preguntas en una URL accesible para quien tenga el enlace. Si el material es confidencial, conviene usar un repositorio/sitio privado, un APK local o mantener la app solo en la PC y el teléfono.
 
