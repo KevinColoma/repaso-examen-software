@@ -1499,11 +1499,7 @@ function renderSettings() {
       <h2>Aplicación</h2>
       <p class="muted">${db.meta.total} preguntas · ${db.meta.subjects.length} materias · ${db.meta.areas.length} áreas.</p>
       <p class="hint">Fuente: ${escapeHtml(db.meta.source)}. Preguntas y respuestas conservadas tal como fueron consolidadas.</p>
-      <div class="stack">
-        <button class="btn block" data-action="refresh-app">${icon('refresh')} Buscar actualización</button>
-        <a class="btn small ghost block" href="./clasico/" target="_blank" rel="noopener">Abrir versión clásica</a>
-      </div>
-      <p class="hint">La versión clásica conserva el diseño publicado antes de los temas y usa un progreso separado.</p>
+      <button class="btn block" data-action="refresh-app">${icon('refresh')} Buscar actualización</button>
       <p class="version">Repaso PWA · versión 1.2 🤙🏻 😜</p>
     </section>`;
 }

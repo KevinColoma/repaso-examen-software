@@ -3,7 +3,6 @@
 PWA offline para repasar las **215 preguntas** del archivo `Consolidado.txt`, organizadas en **6 áreas** y **18 materias**. Incluye práctica libre, simulacros cronometrados, repetición espaciada estilo Anki, plan hacia el examen, buscador y respaldo del progreso.
 
 **App en línea:** <https://kevincoloma.github.io/repaso-examen-software/>  
-**Versión clásica:** <https://kevincoloma.github.io/repaso-examen-software/clasico/>  
 **Repositorio:** <https://github.com/KevinColoma/repaso-examen-software>
 
 No usa servidor, cuentas ni base de datos remota: todo se guarda en el navegador del dispositivo.
@@ -61,7 +60,7 @@ GitHub Pages vuelve a construir el sitio automáticamente desde la rama `main`. 
 - **Simulacro:** preguntas al azar, temporizador, mapa de preguntas, marcado y nota final.
 - **Resultados:** revisión de todas las respuestas, solo falladas, repetición de falladas.
 - **Preguntas y respuestas:** vista compacta del banco completo con buscador por enunciado, respuesta o materia, sin distractores.
-- **Temas:** Papel, Pizarra, Oliva y Tinta, cada uno con modo automático, claro y oscuro. La versión clásica publicada antes de los temas queda congelada en `clasico/`.
+- **Temas:** Papel, Pizarra, Oliva, Tinta y Clásico, cada uno con modo automático, claro y oscuro. Clásico recupera la identidad visual de la versión publicada antes de los temas.
 - **Progreso:** racha, precisión, cobertura, dominio y desglose por área/materia.
 - **Ajustes:** tema, modo, exportar/importar progreso y borrar datos.
 - **PWA:** instalable, offline, sin cuentas.
@@ -169,5 +168,4 @@ sw.js
 manifest.webmanifest
 icons/
 fonts/              # IBM Plex Sans, Serif y Mono (SIL OFL)
-clasico/            # copia congelada del diseño y la app publicados antes de los temas
 ```

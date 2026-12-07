@@ -27,6 +27,13 @@ export const PALETTES = [
     light: '#f7f7f4',
     dark: '#0b0b0a',
   },
+  {
+    id: 'clasico',
+    name: 'Clásico',
+    description: 'Azul/índigo, estilo anterior.',
+    light: '#f5f7fb',
+    dark: '#0b1220',
+  },
 ];
 
 export const DEFAULT_PALETTE = 'papel';
