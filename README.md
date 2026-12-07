@@ -7,6 +7,16 @@ PWA offline para repasar las **215 preguntas** del archivo `Consolidado.txt`, or
 
 No usa servidor, cuentas ni base de datos remota: todo se guarda en el navegador del dispositivo.
 
+## Seguridad y privacidad
+
+- **No hay backend ni datos centralizados.** El progreso vive en el `localStorage` de cada navegador; los amigos no ven el avance de otros y tú no ves el de ellos.
+- **La app no tiene acceso a GitHub.** No contiene tokens ni claves; GitHub Pages solo sirve archivos estáticos.
+- **El repositorio y el sitio son públicos.** Cualquiera con el enlace puede leer las preguntas y el código, pero nadie puede modificarlos sin credenciales de tu cuenta.
+- Se aplican CSP, escape de texto, service worker del mismo origen, HTTPS y bloqueo de indexación.
+- Si el material fuera confidencial, GitHub Pages no sirve: usa un APK local o un hosting con acceso restringido.
+
+Detalles y límites en [SECURITY.md](SECURITY.md).
+
 ## Probar en la PC
 
 Requisitos: Node.js 18 o superior (solo para el servidor local; la app publicada no lo necesita).

@@ -1356,7 +1356,6 @@ function renderStats() {
     <header class="page-head">
       <p class="eyebrow">Tu progreso</p>
       <h1>Así vas</h1>
-      <p>Todo se calcula en tu dispositivo. Sin cuentas ni servidores.</p>
     </header>
 
     <section class="panel exam-plan-panel phase-${plan.phase}">
