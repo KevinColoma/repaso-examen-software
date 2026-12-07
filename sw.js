@@ -1,4 +1,4 @@
-const VERSION = '1.6.3';
+const VERSION = '1.6.4';
 const CACHE = `repaso-${VERSION}`;
 const ASSETS = [
   './',
