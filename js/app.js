@@ -1438,7 +1438,6 @@ function renderSettings() {
     <header class="page-head">
       <p class="eyebrow">Configuración</p>
       <h1>Ajustes</h1>
-      <p>La app guarda todo en este dispositivo y funciona sin conexión.</p>
     </header>
 
     <section class="panel">
