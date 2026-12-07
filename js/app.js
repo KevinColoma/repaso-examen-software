@@ -1632,11 +1632,8 @@ async function installApp() {
 function updateInstallButtons() {
   const top = document.getElementById('install-top');
   if (top) {
-    top.hidden = isStandalone();
-    top.setAttribute(
-      'aria-label',
-      deferredPrompt ? 'Instalar aplicación' : 'Cómo instalar la aplicación',
-    );
+    top.hidden = !deferredPrompt || isStandalone();
+    top.setAttribute('aria-label', 'Instalar aplicación');
   }
 }
 
