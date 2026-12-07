@@ -36,7 +36,7 @@ export const PALETTES = [
   },
 ];
 
-export const DEFAULT_PALETTE = 'papel';
+export const DEFAULT_PALETTE = 'clasico';
 
 export function getPalette(id) {
   return PALETTES.find((palette) => palette.id === id) || PALETTES[0];

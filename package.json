@@ -1,6 +1,6 @@
 {
   "name": "repaso-preguntas",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "private": true,
   "type": "module",
   "description": "PWA offline para repasar 215 preguntas de examen con práctica, simulacros y repetición espaciada.",

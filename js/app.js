@@ -13,7 +13,7 @@ import {
   shuffle,
   subjectSelectionLabel,
   toDateTimeLocal,
-} from './utils.js?v=1.6.1';
+} from './utils.js?v=1.6.3';
 import {
   buildExport,
   defaultState,
@@ -21,7 +21,7 @@ import {
   parseImport,
   removeState,
   saveState,
-} from './store.js?v=1.6.1';
+} from './store.js?v=1.6.3';
 import {
   DEFAULT_EXAM_AT,
   buildSrsQueue,
@@ -30,8 +30,8 @@ import {
   computeSubjectStats,
   getExamPlan,
   review,
-} from './srs.js?v=1.6.1';
-import { PALETTES, getPalette } from './theme.js?v=1.6.1';
+} from './srs.js?v=1.6.3';
+import { PALETTES, getPalette } from './theme.js?v=1.6.3';
 
 const app = document.getElementById('app');
 

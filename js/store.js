@@ -1,10 +1,10 @@
-import { DEFAULT_EXAM_AT, NEW_LIMIT_DEFAULT, normalizeProgress } from './srs.js?v=1.6.1';
-import { DEFAULT_PALETTE, PALETTES } from './theme.js?v=1.6.1';
+import { DEFAULT_EXAM_AT, NEW_LIMIT_DEFAULT, normalizeProgress } from './srs.js?v=1.6.3';
+import { DEFAULT_PALETTE, PALETTES } from './theme.js?v=1.6.3';
 
 export const STORAGE_KEY = 'repaso-preguntas-v1';
 export const EXPORT_APP = 'repaso-preguntas';
 export const EXPORT_VERSION = 1;
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 const MAX_HISTORY = 80;
 
 export function defaultState() {
@@ -51,9 +51,12 @@ export function normalizeState(raw) {
   const theme = ['auto', 'light', 'dark'].includes(raw.settings?.theme)
     ? raw.settings.theme
     : base.settings.theme;
-  const palette = PALETTES.some((item) => item.id === raw.settings?.palette)
+  const rawVersion = Number(raw.version) || 0;
+  let palette = PALETTES.some((item) => item.id === raw.settings?.palette)
     ? raw.settings.palette
     : base.settings.palette;
+  // Migración única: los estados antiguos que seguían en Papel pasan a Clásico.
+  if (rawVersion < 3 && palette === 'papel') palette = base.settings.palette;
   const newPerSession = Number(raw.settings?.newPerSession);
   const examAt = Number(raw.settings?.examAt);
   const settings = {

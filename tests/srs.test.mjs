@@ -238,7 +238,7 @@ test('la cola de repaso respeta el límite de vencidas', () => {
 test('el estado nuevo incluye la fecha del examen y el registro de nuevas', () => {
   const fresh = defaultState();
   assert.equal(fresh.settings.examAt, DEFAULT_EXAM_AT);
-  assert.equal(fresh.settings.palette, 'papel');
+  assert.equal(fresh.settings.palette, 'clasico');
   assert.deepEqual(fresh.newDays, {});
 
   const imported = parseImport(
@@ -251,7 +251,7 @@ test('el estado nuevo incluye la fecha del examen y el registro de nuevas', () =
     }),
   );
   assert.equal(imported.settings.examAt, DEFAULT_EXAM_AT);
-  assert.equal(imported.settings.palette, 'papel');
+  assert.equal(imported.settings.palette, 'clasico');
   assert.equal(imported.newDays['2026-12-07'], 3);
 
   const withPalette = parseImport(
@@ -268,5 +268,23 @@ test('el estado nuevo incluye la fecha del examen y el registro de nuevas', () =
       progress: {},
     }),
   );
-  assert.equal(invalidPalette.settings.palette, 'papel');
+  assert.equal(invalidPalette.settings.palette, 'clasico');
+
+  const migrated = parseImport(
+    JSON.stringify({
+      version: 2,
+      settings: { examAt: DEFAULT_EXAM_AT, palette: 'papel' },
+      progress: {},
+    }),
+  );
+  assert.equal(migrated.settings.palette, 'clasico');
+
+  const explicitPaper = parseImport(
+    JSON.stringify({
+      version: 3,
+      settings: { examAt: DEFAULT_EXAM_AT, palette: 'papel' },
+      progress: {},
+    }),
+  );
+  assert.equal(explicitPaper.settings.palette, 'papel');
 });
