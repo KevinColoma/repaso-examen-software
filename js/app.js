@@ -1496,7 +1496,7 @@ function renderSettings() {
       <p class="muted">${db.meta.total} preguntas · ${db.meta.subjects.length} materias · ${db.meta.areas.length} áreas.</p>
       <p class="hint">Fuente: ${escapeHtml(db.meta.source)}. Preguntas y respuestas conservadas tal como fueron consolidadas.</p>
       <button class="btn block" data-action="refresh-app">${icon('refresh')} Buscar actualización</button>
-      <p class="version">Repaso PWA · versión 1.2</p>
+      <p class="version">Repaso PWA · versión 1.2 🤙🏻 😜</p>
     </section>`;
 }
 
