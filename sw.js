@@ -1,12 +1,13 @@
-const VERSION = '1.2.6';
+const VERSION = '1.5.0';
 const CACHE = `repaso-${VERSION}`;
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css',
-  './js/app.js?v=1.2.5',
+  './css/styles.css?v=1.5.0',
+  './js/app.js?v=1.5.0',
   './js/store.js',
   './js/srs.js',
+  './js/theme.js',
   './js/utils.js',
   './data/questions.json',
   './manifest.webmanifest',
@@ -14,6 +15,9 @@ const ASSETS = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
+  './fonts/ibm-plex-sans-latin.woff2',
+  './fonts/ibm-plex-serif-latin-600.woff2',
+  './fonts/ibm-plex-mono-latin.woff2',
 ];
 
 self.addEventListener('install', (event) => {
@@ -92,3 +96,4 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+

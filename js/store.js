@@ -1,4 +1,5 @@
 import { DEFAULT_EXAM_AT, NEW_LIMIT_DEFAULT, normalizeProgress } from './srs.js';
+import { DEFAULT_PALETTE, PALETTES } from './theme.js';
 
 export const STORAGE_KEY = 'repaso-preguntas-v1';
 export const EXPORT_APP = 'repaso-preguntas';
@@ -14,6 +15,7 @@ export function defaultState() {
     updatedAt: now,
     settings: {
       theme: 'auto',
+      palette: DEFAULT_PALETTE,
       shuffleOptions: true,
       newPerSession: NEW_LIMIT_DEFAULT,
       examAt: DEFAULT_EXAM_AT,
@@ -49,10 +51,14 @@ export function normalizeState(raw) {
   const theme = ['auto', 'light', 'dark'].includes(raw.settings?.theme)
     ? raw.settings.theme
     : base.settings.theme;
+  const palette = PALETTES.some((item) => item.id === raw.settings?.palette)
+    ? raw.settings.palette
+    : base.settings.palette;
   const newPerSession = Number(raw.settings?.newPerSession);
   const examAt = Number(raw.settings?.examAt);
   const settings = {
     theme,
+    palette,
     shuffleOptions: raw.settings?.shuffleOptions !== false,
     newPerSession: Number.isFinite(newPerSession)
       ? Math.min(50, Math.max(1, Math.round(newPerSession)))

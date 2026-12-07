@@ -238,6 +238,7 @@ test('la cola de repaso respeta el límite de vencidas', () => {
 test('el estado nuevo incluye la fecha del examen y el registro de nuevas', () => {
   const fresh = defaultState();
   assert.equal(fresh.settings.examAt, DEFAULT_EXAM_AT);
+  assert.equal(fresh.settings.palette, 'papel');
   assert.deepEqual(fresh.newDays, {});
 
   const imported = parseImport(
@@ -250,5 +251,22 @@ test('el estado nuevo incluye la fecha del examen y el registro de nuevas', () =
     }),
   );
   assert.equal(imported.settings.examAt, DEFAULT_EXAM_AT);
+  assert.equal(imported.settings.palette, 'papel');
   assert.equal(imported.newDays['2026-12-07'], 3);
+
+  const withPalette = parseImport(
+    JSON.stringify({
+      settings: { examAt: DEFAULT_EXAM_AT, palette: 'pizarra' },
+      progress: {},
+    }),
+  );
+  assert.equal(withPalette.settings.palette, 'pizarra');
+
+  const invalidPalette = parseImport(
+    JSON.stringify({
+      settings: { examAt: DEFAULT_EXAM_AT, palette: 'neon' },
+      progress: {},
+    }),
+  );
+  assert.equal(invalidPalette.settings.palette, 'papel');
 });

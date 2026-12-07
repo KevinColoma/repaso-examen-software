@@ -2,11 +2,9 @@ import {
   escapeHtml,
   formatDuration,
   formatExamDate,
-  formatLongDate,
   formatPercent,
   formatShortDate,
   formatTimer,
-  greeting,
   localDateKey,
   matchesSearch,
   nextReviewLabel,
@@ -33,6 +31,7 @@ import {
   getExamPlan,
   review,
 } from './srs.js';
+import { PALETTES, getPalette } from './theme.js';
 
 const app = document.getElementById('app');
 
@@ -74,15 +73,6 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
 };
 
-const AREA_ICONS = {
-  desarrollo: 'code',
-  datos: 'database',
-  ia: 'sparkles',
-  seguridad: 'shield',
-  'requisitos-ux': 'layout',
-  investigacion: 'book',
-};
-
 const MODE_LABELS = {
   practice: 'Práctica',
   exam: 'Examen',
@@ -115,11 +105,13 @@ function icon(name, className = '') {
 
 function applyTheme() {
   const setting = state.settings.theme;
+  const palette = getPalette(state.settings.palette);
   const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const dark = setting === 'dark' || (setting === 'auto' && prefersDark);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.palette = palette.id;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#0b1220' : '#f5f7fb');
+  if (meta) meta.setAttribute('content', dark ? palette.dark : palette.light);
 }
 
 function isStandalone() {
@@ -213,10 +205,6 @@ function examCountdown(plan) {
   return `Faltan ${plan.daysLeft} días`;
 }
 
-function examPlanSummary(plan) {
-  return `${examCountdown(plan)} · ${plan.label.toLowerCase()}`;
-}
-
 function shorten(text, length = 120) {
   const clean = String(text).replace(/\s+/g, ' ').trim();
   return clean.length > length ? `${clean.slice(0, length - 1)}…` : clean;
@@ -232,6 +220,7 @@ function accuracyClass(value) {
 async function init() {
   applyTheme();
   bindGlobalEvents();
+  updateInstallButtons();
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   if (!location.hash) history.replaceState(null, '', '#/home');
   try {
@@ -346,96 +335,94 @@ function renderHome() {
     : plan.phase === 'examday' && planEmpty
       ? 'Día del examen'
       : planEmpty
-        ? 'Todo al día'
+        ? 'Sin pendientes para hoy'
         : planDone
-          ? 'Plan de hoy completado'
-          : `${plural(plan.totalTarget, 'pregunta en tu plan', 'preguntas en tu plan')}`;
-  const planSmall = plan.passed
+          ? 'Plan completado'
+          : `${plural(plan.totalTarget, 'pregunta', 'preguntas')}`;
+  const planCaption = plan.passed
     ? `El examen fue el ${formatExamDate(plan.examAt)}`
     : planEmpty
-      ? 'Nada pendiente por ahora'
-      : `${plan.newTarget} nuevas · ${plan.reviewTarget} repasos · ~${plan.estimatedMinutes} min`;
-  const planGo = planDone || planEmpty ? 'Repasar extra' : 'Empezar';
+      ? 'No hay preguntas pendientes.'
+      : `${plan.answeredToday}/${plan.totalTarget} respuestas · ${plan.newToday}/${plan.newTarget} nuevas · ~${plan.estimatedMinutes} min`;
+  const planGo = planDone || planEmpty ? 'Repasar extra' : 'Iniciar plan';
+  const countdownValue = plan.passed ? '—' : plan.daysLeft;
+  const countdownUnit = plan.passed ? 'finalizado' : plan.daysLeft === 1 ? 'día' : 'días';
 
   app.innerHTML = `
-    <section class="hero">
-      <div class="hero-top">
-        <span class="hero-eyebrow">${escapeHtml(greeting())}</span>
-        <span class="hero-date">${escapeHtml(formatLongDate())}</span>
+    <section class="brief">
+      <div class="brief-main">
+        <p class="kicker">Examen de fin de carrera · Software</p>
+        <h1>Repaso del examen</h1>
+        <p class="brief-date">${escapeHtml(formatExamDate(plan.examAt))}</p>
+        <p class="brief-meta">${db.meta.total} preguntas · ${db.meta.subjects.length} materias · fase ${escapeHtml(plan.label.toLowerCase())}</p>
       </div>
-      <h1>${stats.seen === 0 ? 'Empieza tu repaso' : 'Tu repaso de hoy'}</h1>
-      <p>${stats.seen === 0
-        ? `${db.meta.total} preguntas listas para practicar, por materia y sin conexión.`
-        : `Te quedan ${plural(stats.newCount, 'pregunta por descubrir', 'preguntas por descubrir')} de ${db.meta.total}.`}</p>
-      <div class="hero-stats">
-        <div><strong>${stats.streak}</strong><span>${stats.streak === 1 ? 'día de racha' : 'días de racha'}</span></div>
-        <div><strong>${stats.accuracy === null ? '—' : formatPercent(stats.accuracy)}</strong><span>precisión</span></div>
-        <div><strong>${stats.seen}<small>/${stats.total}</small></strong><span>vistas</span></div>
+      <div class="countdown">
+        <strong>${countdownValue}</strong>
+        <span>${countdownUnit}</span>
       </div>
     </section>
 
-    <section class="exam-banner phase-${plan.phase}">
-      <span class="exam-banner-icon">${icon(plan.passed ? 'trophy' : 'target')}</span>
-      <span class="exam-banner-copy">
-        <strong>Examen final · ${escapeHtml(formatExamDate(plan.examAt))}</strong>
-        <small>${plan.passed ? 'El examen ya pasó' : escapeHtml(examPlanSummary(plan))}</small>
-      </span>
-      <span class="phase-pill phase-${plan.phase}">${escapeHtml(plan.label)}</span>
+    <div class="ledger" aria-label="Resumen de progreso">
+      <div><span>Racha</span><strong>${stats.streak}<small> d</small></strong></div>
+      <div><span>Precisión</span><strong>${stats.accuracy === null ? '—' : formatPercent(stats.accuracy)}</strong></div>
+      <div><span>Vistas</span><strong>${stats.seen}<small>/${stats.total}</small></strong></div>
+      <div><span>Dominadas</span><strong>${stats.mastered}</strong></div>
+    </div>
+
+    <section class="work-block plan-block">
+      <div class="block-head">
+        <div><p class="kicker">Plan de hoy</p><h2>${escapeHtml(planTitle)}</h2></div>
+        <span class="phase-label phase-${plan.phase}">${escapeHtml(plan.label)}</span>
+      </div>
+      <div class="plan-figures">
+        <div><strong>${plan.newTarget}</strong><span>nuevas</span></div>
+        <div><strong>${plan.reviewTarget}</strong><span>repasos</span></div>
+        <div><strong>${plan.totalTarget}</strong><span>total</span></div>
+        <div><strong>${plan.estimatedMinutes}</strong><span>min aprox.</span></div>
+      </div>
+      <div class="progress-line"><i style="width:${Math.round(plan.progress * 100)}%"></i></div>
+      <p class="micro">${escapeHtml(planCaption)}</p>
+      <button class="btn primary" data-action="${planAction}">${planGo}</button>
     </section>
 
-    <button class="srs-card ${planDone || planEmpty ? 'is-empty' : ''}" data-action="${planAction}">
-      <span class="srs-icon">${icon(planDone || planEmpty ? 'check' : 'flame')}</span>
-      <span class="srs-copy">
-        <span class="srs-kicker">Plan de hoy</span>
-        <strong>${escapeHtml(planTitle)}</strong>
-        <small>${escapeHtml(planSmall)}</small>
-        ${plan.totalTarget > 0 ? `
-          <span class="srs-progress"><i style="width:${Math.round(plan.progress * 100)}%"></i></span>
-          <span class="srs-progress-label">Hoy: ${plan.answeredToday}/${plan.totalTarget} respuestas${plan.newTarget > 0 ? ` · ${plan.newToday}/${plan.newTarget} nuevas` : ''}</span>` : ''}
-      </span>
-      <span class="srs-go">${planGo} ${icon('chevronRight')}</span>
-    </button>
-
-    <div class="quick-grid">
-      <a class="quick-card" href="#/practice">
-        <span class="quick-icon">${icon('book')}</span>
-        <span class="quick-copy"><strong>Práctica libre</strong><small>Elige materia y corrige al instante</small></span>
-        ${icon('chevronRight')}
+    <div class="tool-list">
+      <a class="tool-row" href="#/practice">
+        <span class="tool-index">01</span>
+        <span class="tool-copy"><strong>Práctica libre</strong><small>Corrección inmediata. Filtra por materia o área.</small></span>
+        <span class="tool-meta">10–40</span>
       </a>
-      <a class="quick-card" href="#/exam">
-        <span class="quick-icon quick-icon-alt">${icon('exam')}</span>
-        <span class="quick-copy"><strong>Simulacro de examen</strong><small>${escapeHtml(plan.examRecommendation)}</small></span>
-        ${icon('chevronRight')}
+      <a class="tool-row" href="#/exam">
+        <span class="tool-index">02</span>
+        <span class="tool-copy"><strong>Simulacro</strong><small>${escapeHtml(plan.examRecommendation)}</small></span>
+        <span class="tool-meta">cronometrado</span>
       </a>
-      <a class="quick-card quick-card-wide" href="#/questions">
-        <span class="quick-icon">${icon('search')}</span>
-        <span class="quick-copy"><strong>Preguntas y respuestas</strong><small>Busca y lee el banco completo</small></span>
-        ${icon('chevronRight')}
+      <a class="tool-row" href="#/questions">
+        <span class="tool-index">03</span>
+        <span class="tool-copy"><strong>Preguntas y respuestas</strong><small>Banco completo con buscador.</small></span>
+        <span class="tool-meta">${db.meta.total}</span>
       </a>
     </div>
 
-    <section class="section">
-      <div class="section-head">
-        <div><p class="eyebrow">Tu avance</p><h2>Materias</h2></div>
-        <a class="text-link" href="#/stats">Ver progreso ${icon('chevronRight')}</a>
+    <section class="work-block">
+      <div class="block-head">
+        <h2>Materias</h2>
+        <a class="text-link" href="#/stats">Progreso</a>
       </div>
-      <div class="area-grid">
+      <div class="area-table">
+        <div class="area-row area-head"><span>Área</span><span>Total</span><span>Vistas</span><span>Precisión</span></div>
         ${areas.map((area) => `
-          <a class="area-card" href="#/practice?area=${area.id}">
-            <span class="area-icon">${icon(AREA_ICONS[area.id] || 'book')}</span>
-            <span class="area-card-main">
-              <strong>${escapeHtml(area.name)}</strong>
-              <small>${area.total} preguntas · ${area.seen} vistas</small>
-              <span class="mini-bar"><i style="width:${Math.round(area.coverage * 100)}%"></i></span>
-            </span>
-            <span class="area-accuracy ${accuracyClass(area.accuracy)}">${area.accuracy === null ? '—' : formatPercent(area.accuracy)}</span>
+          <a class="area-row" href="#/practice?area=${area.id}">
+            <span class="area-name">${escapeHtml(area.name)}</span>
+            <span>${area.total}</span>
+            <span>${area.seen}/${area.total}</span>
+            <span class="${accuracyClass(area.accuracy)}">${area.accuracy === null ? '—' : formatPercent(area.accuracy)}</span>
           </a>`).join('')}
       </div>
     </section>
 
     ${recent.length ? `
-      <section class="section">
-        <div class="section-head"><div><p class="eyebrow">Actividad</p><h2>Últimas sesiones</h2></div><a class="text-link" href="#/stats">Historial</a></div>
+      <section class="work-block">
+        <div class="block-head"><h2>Últimas sesiones</h2><a class="text-link" href="#/stats">Historial</a></div>
         <div class="history-list">${recent.map(renderHistoryRow).join('')}</div>
       </section>` : ''}
   `;
@@ -489,9 +476,9 @@ function renderQuestions(params) {
     <div class="browse-view">
       <a class="back-link" href="#/home">${icon('arrowLeft')} Inicio</a>
       <header class="page-head">
-        <p class="eyebrow">Banco de preguntas</p>
+        <p class="kicker">Banco de preguntas</p>
         <h1>Preguntas y respuestas</h1>
-        <p>Vista compacta para leer. Solo el enunciado y la respuesta correcta.</p>
+        <p>Enunciado y respuesta correcta. Sin opciones.</p>
       </header>
 
       <section class="browse-controls">
@@ -663,9 +650,9 @@ function renderPracticeSetup(params) {
   app.innerHTML = `
     <a class="back-link" href="#/home">${icon('arrowLeft')} Inicio</a>
     <header class="page-head">
-      <p class="eyebrow">Práctica libre</p>
+      <p class="kicker">Práctica libre</p>
       <h1>Elige qué repasar</h1>
-      <p>Corrección inmediata, sin tiempo y con la opción de barajar las alternativas.</p>
+      <p>Corrección inmediata. Opciones barajadas salvo que las desactives.</p>
     </header>
     <form class="panel form" id="practice-form" data-mode="practice">
       <label class="field"><span>Materia</span>${subjectSelect(selected)}</label>
@@ -685,8 +672,8 @@ function renderExamSetup(params) {
   app.innerHTML = `
     <a class="back-link" href="#/home">${icon('arrowLeft')} Inicio</a>
     <header class="page-head">
-      <p class="eyebrow">Simulacro</p>
-      <h1>Arma tu examen</h1>
+      <p class="kicker">Simulacro</p>
+      <h1>Configura el simulacro</h1>
       <p>Sin pistas ni corrección hasta el final. Puedes moverte entre preguntas y marcarlas.</p>
     </header>
     <form class="panel form" id="exam-form" data-mode="exam">
@@ -1246,7 +1233,11 @@ function renderResults() {
   const r = lastResult;
   const pct = r.total > 0 ? Math.round((r.correct / r.total) * 100) : 0;
   const wrong = r.total - r.correct;
-  const title = pct >= 90 ? 'Excelente' : pct >= 75 ? 'Muy bien' : pct >= 60 ? 'Buen trabajo' : 'A seguir repasando';
+  const title = r.mode === 'exam'
+    ? 'Simulacro completado'
+    : r.mode === 'srs'
+      ? 'Repaso completado'
+      : 'Práctica completada';
   const groups = new Map();
   r.items.forEach((item, index) => {
     const name = item.question.subjectName;
@@ -1259,7 +1250,7 @@ function renderResults() {
   app.innerHTML = `
     <a class="back-link" href="#/home">${icon('arrowLeft')} Inicio</a>
     <section class="result-hero ${pct >= 60 ? 'is-good' : 'is-bad'}">
-      <p class="eyebrow">${modeLabel(r.mode)} terminado</p>
+      <p class="kicker">Resultado · ${modeLabel(r.mode)}</p>
       <div class="score-ring" style="--score:${pct}">
         <div class="score-inner"><strong>${pct}%</strong><span>${r.correct} de ${r.total}</span></div>
       </div>
@@ -1354,14 +1345,14 @@ function renderStats() {
   app.innerHTML = `
     <a class="back-link" href="#/home">${icon('arrowLeft')} Inicio</a>
     <header class="page-head">
-      <p class="eyebrow">Tu progreso</p>
-      <h1>Así vas</h1>
+      <p class="kicker">Seguimiento</p>
+      <h1>Progreso</h1>
     </header>
 
     <section class="panel exam-plan-panel phase-${plan.phase}">
       <div class="section-head">
         <div><p class="eyebrow">Examen final</p><h2>${escapeHtml(examCountdown(plan))}</h2></div>
-        <span class="phase-pill phase-${plan.phase}">${escapeHtml(plan.label)}</span>
+        <span class="phase-label phase-${plan.phase}">${escapeHtml(plan.label)}</span>
       </div>
       <p class="muted">${escapeHtml(formatExamDate(plan.examAt))}</p>
       <div class="plan-metrics">
@@ -1428,6 +1419,7 @@ function renderStats() {
 
 function renderSettings() {
   const plan = getExamPlan(db, state);
+  const currentPalette = getPalette(state.settings.palette);
   const themes = [
     { id: 'auto', label: 'Automático', icon: 'monitor' },
     { id: 'light', label: 'Claro', icon: 'sun' },
@@ -1464,13 +1456,25 @@ function renderSettings() {
     </section>
 
     <section class="panel">
-      <h2>Apariencia</h2>
+      <div class="block-head">
+        <h2>Tema</h2>
+        <span class="phase-label">${escapeHtml(currentPalette.name)}</span>
+      </div>
+      <div class="theme-grid">
+        ${PALETTES.map((palette) => `
+          <button type="button" class="theme-option ${state.settings.palette === palette.id ? 'is-active' : ''}" data-action="set-palette" data-palette="${palette.id}" aria-pressed="${state.settings.palette === palette.id}">
+            <span class="theme-swatch swatch-${palette.id}" aria-hidden="true"></span>
+            <span class="theme-option-copy"><strong>${escapeHtml(palette.name)}</strong><small>${escapeHtml(palette.description)}</small></span>
+          </button>`).join('')}
+      </div>
+      <p class="kicker theme-mode-label">Modo</p>
       <div class="segmented">
         ${themes.map((theme) => `
-          <button class="${state.settings.theme === theme.id ? 'is-active' : ''}" data-action="set-theme" data-theme="${theme.id}">
+          <button type="button" class="${state.settings.theme === theme.id ? 'is-active' : ''}" data-action="set-theme" data-theme="${theme.id}">
             ${icon(theme.icon)}<span>${theme.label}</span>
           </button>`).join('')}
       </div>
+      <p class="hint">El modo claro/oscuro se mantiene en cada paleta.</p>
     </section>
 
     <section class="panel">
@@ -1495,7 +1499,11 @@ function renderSettings() {
       <h2>Aplicación</h2>
       <p class="muted">${db.meta.total} preguntas · ${db.meta.subjects.length} materias · ${db.meta.areas.length} áreas.</p>
       <p class="hint">Fuente: ${escapeHtml(db.meta.source)}. Preguntas y respuestas conservadas tal como fueron consolidadas.</p>
-      <button class="btn block" data-action="refresh-app">${icon('refresh')} Buscar actualización</button>
+      <div class="stack">
+        <button class="btn block" data-action="refresh-app">${icon('refresh')} Buscar actualización</button>
+        <a class="btn small ghost block" href="./clasico/" target="_blank" rel="noopener">Abrir versión clásica</a>
+      </div>
+      <p class="hint">La versión clásica conserva el diseño publicado antes de los temas y usa un progreso separado.</p>
       <p class="version">Repaso PWA · versión 1.2 🤙🏻 😜</p>
     </section>`;
 }
@@ -1503,6 +1511,14 @@ function renderSettings() {
 function setTheme(theme) {
   if (!['auto', 'light', 'dark'].includes(theme)) return;
   state.settings.theme = theme;
+  saveState(state);
+  applyTheme();
+  renderSettings();
+}
+
+function setPalette(paletteId) {
+  if (!PALETTES.some((palette) => palette.id === paletteId)) return;
+  state.settings.palette = paletteId;
   saveState(state);
   applyTheme();
   renderSettings();
@@ -1619,7 +1635,13 @@ async function installApp() {
 
 function updateInstallButtons() {
   const top = document.getElementById('install-top');
-  if (top) top.hidden = !deferredPrompt || isStandalone();
+  if (top) {
+    top.hidden = isStandalone();
+    top.setAttribute(
+      'aria-label',
+      deferredPrompt ? 'Instalar aplicación' : 'Cómo instalar la aplicación',
+    );
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1686,6 +1708,9 @@ function bindGlobalEvents() {
         break;
       case 'set-theme':
         setTheme(target.dataset.theme);
+        break;
+      case 'set-palette':
+        setPalette(target.dataset.palette);
         break;
       case 'reset-exam-date':
         resetExamDate();
