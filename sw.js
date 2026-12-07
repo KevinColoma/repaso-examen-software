@@ -1,14 +1,14 @@
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const CACHE = `repaso-${VERSION}`;
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=1.6.0',
-  './js/app.js?v=1.6.0',
-  './js/store.js',
-  './js/srs.js',
-  './js/theme.js',
-  './js/utils.js',
+  './css/styles.css?v=1.6.1',
+  './js/app.js?v=1.6.1',
+  './js/store.js?v=1.6.1',
+  './js/srs.js?v=1.6.1',
+  './js/theme.js?v=1.6.1',
+  './js/utils.js?v=1.6.1',
   './data/questions.json',
   './manifest.webmanifest',
   './icons/icon-192.png',

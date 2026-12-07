@@ -1,5 +1,5 @@
-import { DEFAULT_EXAM_AT, NEW_LIMIT_DEFAULT, normalizeProgress } from './srs.js';
-import { DEFAULT_PALETTE, PALETTES } from './theme.js';
+import { DEFAULT_EXAM_AT, NEW_LIMIT_DEFAULT, normalizeProgress } from './srs.js?v=1.6.1';
+import { DEFAULT_PALETTE, PALETTES } from './theme.js?v=1.6.1';
 
 export const STORAGE_KEY = 'repaso-preguntas-v1';
 export const EXPORT_APP = 'repaso-preguntas';
