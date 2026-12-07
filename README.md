@@ -1,0 +1,148 @@
+# Repaso · Banco de preguntas
+
+PWA offline para repasar las **215 preguntas** del archivo `Consolidado.txt`, organizadas en **6 áreas** y **18 materias**. Incluye práctica libre, simulacros cronometrados, repetición espaciada estilo Anki, estadísticas y respaldo del progreso.
+
+No usa servidor, cuentas ni base de datos remota: todo se guarda en el navegador del dispositivo.
+
+## Probar en la PC
+
+Requisitos: Node.js 18 o superior (solo para el servidor local; la app publicada no lo necesita).
+
+```powershell
+npm start
+```
+
+Abrir <http://localhost:4173>. El servidor también muestra la dirección de la red local para probar desde el teléfono en la misma Wi-Fi.
+
+> Abrir `index.html` con doble clic (`file://`) no funciona porque el navegador bloquea la carga de `data/questions.json`.
+
+## Instalar en Android y usar sin internet
+
+La instalación PWA y el service worker necesitan **HTTPS**. La forma más simple es publicar la carpeta en GitHub Pages:
+
+1. Crear un repositorio (público o privado con Pages habilitado).
+2. Subir el contenido de esta carpeta a la raíz del repositorio (no la carpeta contenedora).
+3. En GitHub: **Settings → Pages → Build and deployment → Deploy from a branch → main / (root)**.
+4. Abrir la URL que entrega GitHub Pages en Chrome Android.
+5. Menú **⋮ → Instalar aplicación** (o “Agregar a pantalla de inicio”).
+6. Abrir la app instalada, activar modo avión y comprobar que funciona.
+
+También se puede publicar arrastrando la carpeta en Netlify Drop o usar un hosting estático equivalente.
+
+> **Privacidad:** GitHub Pages publica las preguntas en una URL accesible para quien tenga el enlace. Si el material es confidencial, conviene usar un repositorio/sitio privado, un APK local o mantener la app solo en la PC y el teléfono.
+
+## Funciones
+
+- **Plan hacia el examen:** cuenta regresiva al **jueves 17 de diciembre de 2026, 13:00** y meta diaria que sube de intensidad según los días restantes y la cobertura. La fecha se puede cambiar en Ajustes.
+- **Repaso de hoy:** cola diaria con preguntas pendientes y nuevas, programación 1 → 3 → intervalos crecientes; los fallos vuelven en 10 minutos. La cantidad de nuevas y repasos la decide el plan del examen.
+- **Práctica libre:** filtro por área o materia, cantidad, barajado de opciones y corrección inmediata.
+- **Simulacro:** preguntas al azar, temporizador, mapa de preguntas, marcado y nota final.
+- **Resultados:** revisión de todas las respuestas, solo falladas, repetición de falladas.
+- **Preguntas y respuestas:** vista compacta del banco completo con buscador por enunciado, respuesta o materia, sin distractores.
+- **Progreso:** racha, precisión, cobertura, dominio y desglose por área/materia.
+- **Ajustes:** tema claro/oscuro/automático, exportar/importar progreso y borrar datos.
+- **PWA:** instalable, offline, sin cuentas.
+
+Atajos de teclado en una sesión: `1-4` o `A-D` para responder, `←`/`→` para navegar, `F` para marcar, `M` para el mapa (examen) y `Esc` para salir.
+
+### Plan automático hacia el examen
+
+La fecha por defecto es el **jueves 17 de diciembre de 2026, 13:00** y se puede cambiar en **Ajustes → Examen final**. Cada día se calcula una meta con las preguntas nuevas necesarias para cubrir el banco y los repasos vencidos:
+
+| Días restantes | Fase | Meta orientativa |
+| --- | --- | --- |
+| 10 o más | Base | 20+ nuevas + repasos (hasta 40) |
+| 9–7 | Moderado | 25+ nuevas + repasos (hasta 50) |
+| 6–4 | Fuerte | 30+ nuevas + repasos (hasta 65) |
+| 3–2 | Intensivo | 35+ nuevas + repasos (hasta 85) |
+| 1 | Último repaso | prioriza repasos (hasta 100) |
+| 0 | Día del examen | solo vencidas/falladas (hasta 40) |
+
+Si te retrasas, la cantidad de nuevas sube automáticamente para intentar cubrir las 215 antes del examen. Los simulacros recomendados también cambian de 20 a 40 preguntas según la fase.
+
+## ¿Por qué 215 preguntas y no 200?
+
+El archivo original mezcla dos formatos de respuesta:
+
+| Formato en `Consolidado.txt` | Preguntas |
+| --- | --- |
+| `ANSWER: B` (mayúscula y dos puntos) | 200 |
+| `ANSWER a)` (minúscula y paréntesis, sección Videojuegos) | 15 |
+| **Total** | **215** |
+
+Además hay **214 bloques** separados por línea en blanco, pero uno de ellos contiene **dos preguntas independientes** (el caso CrediÁgil y una pregunta de DBA). Por eso el conteo correcto es 215: 200 + 15, con un bloque que aporta dos preguntas.
+
+La app parsea ambos formatos, por eso muestra 215. Un conteo que solo busque `ANSWER:` o solo cuente bloques puede dar 200 o 214.
+
+## Datos y mantenimiento
+
+- `data/questions.json`: banco generado desde `Consolidado.txt`.
+- `scripts/parse-questions.mjs`: parser del formato original (bloques, caso de estudio, respuestas en mayúscula/minúscula).
+- `scripts/validate.mjs`: valida 215 preguntas, 4 opciones, respuestas, casos, duplicados y conteos. Genera `INFORME-VALIDACION.md`.
+- `INFORME-VALIDACION.md`: reporte legible con conteos, distribución de respuestas, casos y muestras por materia.
+
+Para regenerar el banco desde el archivo original:
+
+```powershell
+npm run parse
+npm run validate
+```
+
+Si modificas `js/`, `css/` o `index.html`, sube `VERSION` en `sw.js` para que los dispositivos instalados reciban la nueva caché. El banco `data/questions.json` sí se actualiza en línea automáticamente cuando hay conexión.
+
+El parser usa por defecto `C:\Users\kevoe\Downloads\Consolidado.txt`; se puede pasar otra ruta:
+
+```powershell
+node scripts/parse-questions.mjs "D:\ruta\Consolidado.txt"
+```
+
+### Estructura de una pregunta
+
+```json
+{
+  "id": "q001",
+  "number": 1,
+  "subject": "arquitectura",
+  "subjectName": "Arquitectura de software",
+  "area": "desarrollo",
+  "sourceBlock": 1,
+  "caseId": null,
+  "casePart": null,
+  "question": "¿Qué papel cumple…?",
+  "options": ["…", "…", "…", "…"],
+  "answer": 1
+}
+```
+
+Las preguntas del caso CrediÁgil comparten un único `caseId` para no duplicar el texto del caso.
+
+## Respaldo
+
+El progreso se guarda en `localStorage` con la clave `repaso-preguntas-v1`. Desde **Ajustes → Datos** se puede exportar un JSON, importarlo en otro dispositivo o borrar todo. El respaldo no incluye las preguntas, solo el avance.
+
+## Pruebas
+
+```powershell
+npm test
+npm run validate
+```
+
+Las pruebas cubren la programación del repaso espaciado, la racha, los conteos por materia, la cuenta regresiva, la intensidad del plan y la importación de respaldos.
+
+## Estructura
+
+```
+index.html
+css/styles.css
+js/app.js          # vistas, sesiones, examen, estadísticas
+js/srs.js          # repetición espaciada y métricas
+js/store.js        # progreso y respaldos
+js/utils.js
+data/questions.json
+scripts/parse-questions.mjs
+scripts/validate.mjs
+scripts/serve.mjs
+sw.js
+manifest.webmanifest
+icons/
+```

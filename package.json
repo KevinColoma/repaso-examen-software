@@ -1,0 +1,17 @@
+{
+  "name": "repaso-preguntas",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA offline para repasar 215 preguntas de examen con práctica, simulacros y repetición espaciada.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "parse": "node scripts/parse-questions.mjs",
+    "validate": "node scripts/validate.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "check": "npm run parse && npm run validate"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
