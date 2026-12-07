@@ -1,4 +1,4 @@
-const VERSION = '1.2.5';
+const VERSION = '1.2.6';
 const CACHE = `repaso-${VERSION}`;
 const ASSETS = [
   './',
@@ -66,7 +66,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
