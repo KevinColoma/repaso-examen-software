@@ -2639,6 +2639,41 @@ dialog.dialog::backdrop {
   gap: 6px;
 }
 
+.update-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.66);
+}
+
+.update-card {
+  width: min(420px, 100%);
+  padding: 24px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+.update-card h2 {
+  margin: 0 0 8px;
+  font-size: 26px;
+}
+
+.update-card p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.update-card .spinner {
+  margin: 0 auto;
+}
+
 .toasts {
   position: fixed;
   left: 50%;

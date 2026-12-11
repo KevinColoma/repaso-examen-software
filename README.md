@@ -9,6 +9,12 @@ No usa servidor, cuentas ni base de datos remota: todo se guarda en el navegador
 
 Tipografías: **IBM Plex Sans / Serif / Mono**, incluidas localmente bajo SIL Open Font License (`fonts/OFL.txt`).
 
+## Actualizaciones
+
+Desde la versión 1.8.0, al abrir la app se comprueba la versión publicada. Si hay una nueva, se muestra una pantalla bloqueante y se recargan los archivos antes de dejar continuar. El progreso no se borra.
+
+No es posible enviar una notificación push a una app cerrada solo con GitHub Pages: haría falta un servidor push con suscripciones. Por eso la primera actualización a 1.8.0 hay que avisarla manualmente; a partir de ahí, las siguientes se aplican al abrir la app.
+
 ## Seguridad y privacidad
 
 - **No hay backend ni datos centralizados.** El progreso vive en el `localStorage` de cada navegador; los amigos no ven el avance de otros y tú no ves el de ellos.

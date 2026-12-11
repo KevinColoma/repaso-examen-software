@@ -111,6 +111,10 @@ let guardBusy = false;
 let deferredPrompt = null;
 
 const REMINDER_LAST_KEY = 'repaso-reminder-last-v1';
+const APP_VERSION = '1.8.0';
+const UPDATE_ATTEMPT_KEY = 'repaso-update-attempt';
+let updateInProgress = false;
+let updateCheckAt = 0;
 
 function icon(name, className = '') {
   return `<svg class="icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -126,6 +130,103 @@ function applyTheme() {
   document.documentElement.dataset.textSize = state.settings.textSize || 'normal';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? palette.dark : palette.light);
+}
+
+function renderUpdateGate(version, failed = false) {
+  let gate = document.getElementById('update-gate');
+  if (!gate) {
+    gate = document.createElement('div');
+    gate.id = 'update-gate';
+    gate.className = 'update-gate';
+    document.body.append(gate);
+  }
+  gate.innerHTML = `
+    <div class="update-card">
+      <p class="kicker">Actualización obligatoria</p>
+      <h2>${failed ? 'No se pudo actualizar' : 'Actualizando la app'}</h2>
+      <p>${failed
+        ? 'Cierra la app, comprueba tu conexión y vuelve a abrirla.'
+        : `Preparando la versión ${escapeHtml(version)}…`}</p>
+      ${failed
+        ? '<button class="btn primary" type="button" id="retry-update">Reintentar</button>'
+        : '<span class="spinner" aria-hidden="true"></span>'}
+    </div>`;
+  if (failed) {
+    gate.querySelector('#retry-update')?.addEventListener('click', () => {
+      try {
+        sessionStorage.removeItem(UPDATE_ATTEMPT_KEY);
+      } catch {
+        // Sin sessionStorage, se reintenta igualmente.
+      }
+      updateInProgress = false;
+      gate.remove();
+      checkForUpdate({ force: true });
+    });
+  }
+}
+
+async function applyMandatoryUpdate(version) {
+  if (updateInProgress) return;
+  updateInProgress = true;
+  let attempts = 0;
+  try {
+    attempts = Number(sessionStorage.getItem(UPDATE_ATTEMPT_KEY)) || 0;
+  } catch {
+    // Sin sessionStorage, se permite un intento.
+  }
+  renderUpdateGate(version, attempts >= 2);
+  if (attempts >= 2) {
+    updateInProgress = false;
+    return;
+  }
+  try {
+    sessionStorage.setItem(UPDATE_ATTEMPT_KEY, String(attempts + 1));
+  } catch {
+    // Se continúa sin contador.
+  }
+  try {
+    const registrations = await navigator.serviceWorker?.getRegistrations?.() || [];
+    await Promise.all(registrations.map((registration) => registration.unregister()));
+    if (window.caches) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('v', version);
+    url.hash = '#/home';
+    location.replace(url.toString());
+  } catch (error) {
+    console.error('No se pudo actualizar:', error);
+    updateInProgress = false;
+    renderUpdateGate(version, true);
+  }
+}
+
+async function checkForUpdate({ force = false } = {}) {
+  if (updateInProgress || !db || !navigator.onLine) return;
+  if (session && !force) return;
+  if (!force && Date.now() - updateCheckAt < 5 * 60 * 1000) return;
+  updateCheckAt = Date.now();
+  try {
+    const response = await fetch('./sw.js', { cache: 'no-store' });
+    if (!response.ok) return;
+    const text = await response.text();
+    const match = text.match(/VERSION\s*=\s*'([^']+)'/);
+    if (!match) return;
+    const serverVersion = match[1];
+    if (serverVersion === APP_VERSION) {
+      try {
+        sessionStorage.removeItem(UPDATE_ATTEMPT_KEY);
+      } catch {
+        // Sin sessionStorage no hay nada que limpiar.
+      }
+      return;
+    }
+    if (session) return;
+    await applyMandatoryUpdate(serverVersion);
+  } catch {
+    // Sin conexión o sin acceso a sw.js: se usa la versión instalada.
+  }
 }
 
 function notificationPermission() {
@@ -394,6 +495,7 @@ async function init() {
     pruneProgress();
     renderRoute();
     scheduleReminder();
+    checkForUpdate({ force: true });
   } catch (error) {
     renderLoadError(error);
   }
@@ -2207,13 +2309,17 @@ function bindGlobalEvents() {
     if (document.visibilityState === 'visible') {
       tickTimer();
       scheduleReminder();
+      checkForUpdate();
     }
   });
   document.addEventListener('pointerdown', () => {
     if (state.settings.reminderSound) ensureAudioContext();
   }, { passive: true });
   window.addEventListener('offline', () => toast('Sin conexión. La app sigue funcionando.', 'info'));
-  window.addEventListener('online', () => toast('Conexión restablecida.', 'success'));
+  window.addEventListener('online', () => {
+    toast('Conexión restablecida.', 'success');
+    checkForUpdate({ force: true });
+  });
 }
 
 /* ------------------------------------------------------------------ */
