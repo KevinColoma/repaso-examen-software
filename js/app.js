@@ -5,6 +5,7 @@ import {
   formatPercent,
   formatShortDate,
   formatTimer,
+  highlightText,
   localDateKey,
   matchesSearch,
   nextReviewLabel,
@@ -13,7 +14,7 @@ import {
   shuffle,
   subjectSelectionLabel,
   toDateTimeLocal,
-} from './utils.js?v=1.6.3';
+} from './utils.js?v=1.7.1';
 import {
   buildExport,
   defaultState,
@@ -21,7 +22,7 @@ import {
   parseImport,
   removeState,
   saveState,
-} from './store.js?v=1.6.3';
+} from './store.js?v=1.7.1';
 import {
   DEFAULT_EXAM_AT,
   buildSrsQueue,
@@ -30,8 +31,8 @@ import {
   computeSubjectStats,
   getExamPlan,
   review,
-} from './srs.js?v=1.6.3';
-import { PALETTES, getPalette } from './theme.js?v=1.6.3';
+} from './srs.js?v=1.7.1';
+import { PALETTES, getPalette } from './theme.js?v=1.7.1';
 
 const app = document.getElementById('app');
 
@@ -93,11 +94,23 @@ let routePath = '/home';
 let reviewFilter = 'all';
 let questionsQuery = '';
 let questionsSubject = 'all';
+let questionsFilter = 'all';
+
+const QUESTION_FILTERS = [
+  { id: 'all', label: 'Todas' },
+  { id: 'new', label: 'Nuevas' },
+  { id: 'seen', label: 'Vistas' },
+  { id: 'failed', label: 'Falladas' },
+];
 let timerInterval = null;
+let reminderTimer = null;
+let audioContext = null;
 let finishing = false;
 let autoFinishPending = false;
 let guardBusy = false;
 let deferredPrompt = null;
+
+const REMINDER_LAST_KEY = 'repaso-reminder-last-v1';
 
 function icon(name, className = '') {
   return `<svg class="icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -110,8 +123,159 @@ function applyTheme() {
   const dark = setting === 'dark' || (setting === 'auto' && prefersDark);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.dataset.palette = palette.id;
+  document.documentElement.dataset.textSize = state.settings.textSize || 'normal';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? palette.dark : palette.light);
+}
+
+function notificationPermission() {
+  if (!('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+}
+
+function ensureAudioContext() {
+  if (!audioContext) {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    audioContext = new AudioCtor();
+  }
+  if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  return audioContext;
+}
+
+function playReminderChime() {
+  if (!state.settings.reminderSound) return;
+  const context = ensureAudioContext();
+  if (!context) return;
+  const start = context.currentTime;
+  [880, 1174.66].forEach((frequency, index) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const from = start + index * 0.14;
+    const to = from + 0.28;
+    oscillator.type = 'sine';
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, from);
+    gain.gain.exponentialRampToValueAtTime(0.08, from + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, to);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(from);
+    oscillator.stop(to + 0.02);
+  });
+}
+
+async function showLocalNotification(title, body) {
+  if (notificationPermission() !== 'granted') return false;
+  try {
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (registration?.showNotification) {
+        await registration.showNotification(title, {
+          body,
+          icon: './icons/icon-192.png',
+          badge: './icons/icon-192.png',
+          tag: 'repaso-recordatorio',
+          renotify: true,
+          data: { url: './' },
+        });
+        return true;
+      }
+    }
+    new Notification(title, { body, icon: './icons/icon-192.png' });
+    return true;
+  } catch (error) {
+    console.warn('No se pudo mostrar la notificación:', error);
+    return false;
+  }
+}
+
+function markReminderDelivered() {
+  try {
+    localStorage.setItem(REMINDER_LAST_KEY, localDateKey());
+  } catch {
+    // Sin almacenamiento, el recordatorio se puede repetir.
+  }
+}
+
+async function deliverReminder(force = false) {
+  if (!db || (!force && !state.settings.reminderEnabled)) return;
+  if (!force && session) {
+    markReminderDelivered();
+    return;
+  }
+  const plan = getExamPlan(db, state);
+  if (!force && plan.passed) {
+    markReminderDelivered();
+    return;
+  }
+  const pending = Math.max(0, plan.totalTarget - plan.answeredToday);
+  if (!force && (plan.totalTarget === 0 || pending === 0)) {
+    markReminderDelivered();
+    return;
+  }
+  const body = pending > 0
+    ? `${plural(pending, 'respuesta pendiente', 'respuestas pendientes')} del plan de hoy.`
+    : 'Plan de hoy completado.';
+  playReminderChime();
+  const shown = await showLocalNotification('Repaso pendiente', body);
+  if (!shown) toast(`Recordatorio: ${body}`, 'info', 6000);
+  if (!force) markReminderDelivered();
+}
+
+function scheduleReminder() {
+  if (reminderTimer) {
+    window.clearTimeout(reminderTimer);
+    reminderTimer = null;
+  }
+  if (!db || !state.settings.reminderEnabled) return;
+  const parts = state.settings.reminderTime.split(':').map(Number);
+  if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return;
+  const now = new Date();
+  const target = new Date(now);
+  target.setHours(parts[0], parts[1], 0, 0);
+  const today = localDateKey(now);
+  let last = null;
+  try {
+    last = localStorage.getItem(REMINDER_LAST_KEY);
+  } catch {
+    // Sin almacenamiento, se usa el horario normal.
+  }
+  if (now >= target && last !== today) {
+    reminderTimer = window.setTimeout(() => {
+      deliverReminder();
+      scheduleReminder();
+    }, 1200);
+    return;
+  }
+  if (now >= target) target.setDate(target.getDate() + 1);
+  const delay = Math.min(Math.max(1000, target.getTime() - now.getTime()), 2147483647);
+  reminderTimer = window.setTimeout(() => {
+    deliverReminder();
+    scheduleReminder();
+  }, delay);
+}
+
+async function requestNotificationPermission() {
+  if (!('Notification' in window)) {
+    toast('Este navegador no admite notificaciones del sistema.', 'error');
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  if (permission === 'granted') {
+    toast('Notificaciones activadas.', 'success');
+    if (state.settings.reminderEnabled) scheduleReminder();
+  } else {
+    toast('No se concedió permiso para las notificaciones.', 'error');
+  }
+  if (routePath === '/settings') renderSettings();
+}
+
+async function testReminder() {
+  if (notificationPermission() === 'default') {
+    await requestNotificationPermission();
+  }
+  await deliverReminder(true);
 }
 
 function isStandalone() {
@@ -229,6 +393,7 @@ async function init() {
     db = await response.json();
     pruneProgress();
     renderRoute();
+    scheduleReminder();
   } catch (error) {
     renderLoadError(error);
   }
@@ -322,10 +487,25 @@ async function renderRoute() {
 /* Inicio                                                              */
 /* ------------------------------------------------------------------ */
 
+function getFailedQuestions() {
+  return db.questions
+    .filter((question) => (state.progress[question.id]?.wrong || 0) > 0)
+    .sort((a, b) => {
+      const pa = state.progress[a.id] || {};
+      const pb = state.progress[b.id] || {};
+      return (
+        (pb.lapses || 0) - (pa.lapses || 0) ||
+        (pb.wrong || 0) - (pa.wrong || 0) ||
+        (pa.due || 0) - (pb.due || 0)
+      );
+    });
+}
+
 function renderHome() {
   const stats = computeGlobalStats(db, state);
   const plan = getExamPlan(db, state);
   const areas = computeAreaStats(db, state);
+  const failed = getFailedQuestions();
   const recent = state.history.slice(0, 3);
   const planDone = plan.completed;
   const planEmpty = plan.totalTarget === 0;
@@ -396,8 +576,13 @@ function renderHome() {
         <span class="tool-copy"><strong>Simulacro</strong><small>${escapeHtml(plan.examRecommendation)}</small></span>
         <span class="tool-meta">cronometrado</span>
       </a>
-      <a class="tool-row" href="#/questions">
+      <button class="tool-row" type="button" data-action="start-failed-review">
         <span class="tool-index">03</span>
+        <span class="tool-copy"><strong>Repaso de falladas</strong><small>${failed.length ? 'Preguntas que has fallado al menos una vez.' : 'Aún no hay falladas registradas.'}</small></span>
+        <span class="tool-meta">${failed.length}</span>
+      </button>
+      <a class="tool-row" href="#/questions">
+        <span class="tool-index">04</span>
         <span class="tool-copy"><strong>Preguntas y respuestas</strong><small>Banco completo con buscador.</small></span>
         <span class="tool-meta">${db.meta.total}</span>
       </a>
@@ -495,6 +680,7 @@ function renderQuestions(params) {
           <button class="search-clear" type="button" data-action="clear-questions-search" aria-label="Limpiar búsqueda" ${questionsQuery ? '' : 'hidden'}>${icon('x')}</button>
         </div>
         <div class="browse-filter">${browseSubjectOptions(questionsSubject)}</div>
+        <div class="filter-chips" id="questions-filters" role="group" aria-label="Filtrar por estado"></div>
         <p class="browse-count" id="questions-count" aria-live="polite"></p>
       </section>
 
@@ -504,7 +690,7 @@ function renderQuestions(params) {
   renderQuestionResults();
 }
 
-function renderBrowseItem(q) {
+function renderBrowseItem(q, query = '') {
   const answer = q.options[q.answer];
   const caseData = q.caseId ? db.cases.find((item) => item.id === q.caseId) : null;
   const tags = [
@@ -516,10 +702,10 @@ function renderBrowseItem(q) {
     <article class="browse-item">
       <span class="browse-num">${String(q.number).padStart(3, '0')}</span>
       <div class="browse-item-body">
-        <p class="browse-question">${escapeHtml(q.question)}</p>
+        <p class="browse-question">${highlightText(q.question, query)}</p>
         <p class="browse-answer">
           <span class="browse-answer-label">${icon('check')} Correcta</span>
-          <span>${escapeHtml(answer)}</span>
+          <span>${highlightText(answer, query)}</span>
         </p>
         ${tags.length ? `<div class="browse-tags">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
       </div>
@@ -541,6 +727,7 @@ function clearQuestionsSearch() {
 function resetQuestionFilters() {
   questionsQuery = '';
   questionsSubject = 'all';
+  questionsFilter = 'all';
   renderQuestions(new URLSearchParams());
 }
 
@@ -551,7 +738,39 @@ function renderQuestionResults() {
   if (!container) return;
 
   const base = questionsForSelection(db, questionsSubject);
-  const filtered = base.filter((q) => {
+  const counts = { all: base.length, new: 0, seen: 0, failed: 0 };
+  for (const question of base) {
+    const progress = state.progress[question.id];
+    if (!progress || progress.seen === 0) counts.new += 1;
+    if (progress && progress.seen > 0) counts.seen += 1;
+    if (progress && progress.wrong > 0) counts.failed += 1;
+  }
+  if (!QUESTION_FILTERS.some((filter) => filter.id === questionsFilter)) {
+    questionsFilter = 'all';
+  }
+
+  const filters = document.getElementById('questions-filters');
+  if (filters) {
+    filters.innerHTML = QUESTION_FILTERS.map((filter) => `
+      <button
+        class="filter-chip ${questionsFilter === filter.id ? 'is-active' : ''}"
+        type="button"
+        data-action="set-question-filter"
+        data-filter="${filter.id}"
+        aria-pressed="${questionsFilter === filter.id}">
+        ${filter.label}<span>${counts[filter.id]}</span>
+      </button>`).join('');
+  }
+
+  const byStatus = base.filter((question) => {
+    const progress = state.progress[question.id];
+    if (questionsFilter === 'new') return !progress || progress.seen === 0;
+    if (questionsFilter === 'seen') return Boolean(progress && progress.seen > 0);
+    if (questionsFilter === 'failed') return Boolean(progress && progress.wrong > 0);
+    return true;
+  });
+
+  const filtered = byStatus.filter((q) => {
     const caseData = q.caseId ? db.cases.find((item) => item.id === q.caseId) : null;
     const areaName = db.meta.areas.find((item) => item.id === q.area)?.name || '';
     const haystack = [
@@ -568,17 +787,22 @@ function renderQuestionResults() {
   });
 
   if (count) {
-    count.textContent = questionsQuery.trim()
+    count.textContent = questionsQuery.trim() || questionsFilter !== 'all'
       ? `${filtered.length} de ${base.length} preguntas`
       : `${filtered.length} preguntas`;
   }
 
   if (!filtered.length) {
+    const message = questionsQuery.trim()
+      ? `No hay preguntas que coincidan con «${escapeHtml(questionsQuery.trim())}».`
+      : questionsFilter === 'failed'
+        ? 'No hay preguntas falladas en esta selección.'
+        : 'No hay preguntas en este filtro.';
     container.innerHTML = `
       <div class="browse-empty">
         <span class="browse-empty-icon">${icon('search')}</span>
         <strong>Sin resultados</strong>
-        <p>${questionsQuery.trim() ? `No hay preguntas que coincidan con «${escapeHtml(questionsQuery.trim())}».` : 'No hay preguntas en este filtro.'}</p>
+        <p>${message}</p>
         <button class="btn small" type="button" data-action="reset-questions-filters">Limpiar filtros</button>
       </div>`;
     return;
@@ -598,7 +822,7 @@ function renderQuestionResults() {
         <span>${items.length}</span>
       </div>
       <div class="browse-group-list">
-        ${items.map(renderBrowseItem).join('')}
+        ${items.map((q) => renderBrowseItem(q, questionsQuery)).join('')}
       </div>
     </section>`).join('');
 }
@@ -626,9 +850,21 @@ function subjectSelect(selected) {
 
 function countOptions(available, mode) {
   if (available <= 0) return '<option value="0">Sin preguntas</option>';
+  if (mode === 'exam') {
+    const candidates = [10, 20, 30, 40, 50, 60, 70].filter((n) => n < available);
+    if (available <= 70) candidates.push(available);
+    const preferred = Math.min(40, available);
+    return [...new Set(candidates)].map((n) => {
+      const value = n === available ? 'all' : String(n);
+      const label = n === available
+        ? (available <= 10 ? `Todas (${n})` : `${n} preguntas`)
+        : `${n} preguntas`;
+      return `<option value="${value}" ${n === preferred ? 'selected' : ''}>${label}</option>`;
+    }).join('');
+  }
   const candidates = [10, 20, 40].filter((n) => n < available);
   candidates.push(available);
-  const preferred = mode === 'exam' ? Math.min(40, available) : Math.min(10, available);
+  const preferred = Math.min(10, available);
   return [...new Set(candidates)].map((n) => {
     const value = n === available ? 'all' : String(n);
     const label = n === available ? `Todas (${n})` : `${n} preguntas`;
@@ -798,6 +1034,28 @@ function startSession({
   };
   reviewFilter = 'all';
   go('#/session');
+}
+
+function startFailedReview() {
+  const failed = getFailedQuestions();
+  if (!failed.length) {
+    toast('Aún no tienes preguntas falladas.');
+    return;
+  }
+  const limit = 20;
+  const selected = failed.slice(0, limit);
+  startSession({
+    mode: 'practice',
+    pool: selected,
+    count: selected.length,
+    shuffleOptions: state.settings.shuffleOptions,
+    subjectLabel: selected.length < failed.length
+      ? `Falladas · ${selected.length} de ${failed.length}`
+      : 'Falladas',
+  });
+  if (failed.length > limit) {
+    toast(`Sesión con las ${limit} falladas más urgentes.`);
+  }
 }
 
 function startSrs(ahead = false) {
@@ -1420,10 +1678,22 @@ function renderStats() {
 function renderSettings() {
   const plan = getExamPlan(db, state);
   const currentPalette = getPalette(state.settings.palette);
+  const permission = notificationPermission();
+  const permissionLabel = {
+    granted: 'Activadas',
+    denied: 'Bloqueadas',
+    default: 'Sin permiso',
+    unsupported: 'No disponible',
+  }[permission];
   const themes = [
     { id: 'auto', label: 'Automático', icon: 'monitor' },
     { id: 'light', label: 'Claro', icon: 'sun' },
     { id: 'dark', label: 'Oscuro', icon: 'moon' },
+  ];
+  const textSizes = [
+    { id: 'normal', label: 'Normal' },
+    { id: 'large', label: 'Grande' },
+    { id: 'xlarge', label: 'Muy grande' },
   ];
   app.innerHTML = `
     <a class="back-link" href="#/home">${icon('arrowLeft')} Inicio</a>
@@ -1457,6 +1727,27 @@ function renderSettings() {
 
     <section class="panel">
       <div class="block-head">
+        <h2>Recordatorios</h2>
+        <span class="phase-label">${escapeHtml(permissionLabel)}</span>
+      </div>
+      <label class="check-field"><input type="checkbox" id="reminder-enabled" ${state.settings.reminderEnabled ? 'checked' : ''}><span>Recordarme repasar</span></label>
+      <div class="field-row">
+        <label class="field">
+          <span>Hora</span>
+          <input type="time" id="reminder-time" value="${escapeHtml(state.settings.reminderTime)}" ${state.settings.reminderEnabled ? '' : 'disabled'}>
+        </label>
+        <label class="check-field"><input type="checkbox" id="reminder-sound" ${state.settings.reminderSound ? 'checked' : ''}><span>Sonido</span></label>
+      </div>
+      <div class="stack">
+        ${permission === 'granted' ? '' : `<button class="btn block" data-action="enable-notifications" ${permission === 'unsupported' ? 'disabled' : ''}>Activar notificaciones</button>`}
+        <button class="btn block" data-action="test-reminder">Probar aviso</button>
+      </div>
+      <p class="hint">Funciona con la app abierta o al volver a abrirla. Para avisos con la app cerrada hace falta un servidor push.</p>
+      ${permission === 'denied' ? '<p class="hint">El navegador bloqueó las notificaciones; habilítalas en los ajustes del sitio.</p>' : ''}
+    </section>
+
+    <section class="panel">
+      <div class="block-head">
         <h2>Tema</h2>
         <span class="phase-label">${escapeHtml(currentPalette.name)}</span>
       </div>
@@ -1475,6 +1766,17 @@ function renderSettings() {
           </button>`).join('')}
       </div>
       <p class="hint">El modo claro/oscuro se mantiene en cada paleta.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Lectura</h2>
+      <div class="segmented">
+        ${textSizes.map((size) => `
+          <button type="button" class="${state.settings.textSize === size.id ? 'is-active' : ''}" data-action="set-text-size" data-size="${size.id}">
+            <span>${size.label}</span>
+          </button>`).join('')}
+      </div>
+      <p class="hint">Tamaño del enunciado y las opciones. Se guarda en este dispositivo.</p>
     </section>
 
     <section class="panel">
@@ -1515,6 +1817,14 @@ function setTheme(theme) {
 function setPalette(paletteId) {
   if (!PALETTES.some((palette) => palette.id === paletteId)) return;
   state.settings.palette = paletteId;
+  saveState(state);
+  applyTheme();
+  renderSettings();
+}
+
+function setTextSize(size) {
+  if (!['normal', 'large', 'xlarge'].includes(size)) return;
+  state.settings.textSize = size;
   saveState(state);
   applyTheme();
   renderSettings();
@@ -1655,6 +1965,10 @@ function bindGlobalEvents() {
         event.preventDefault();
         startSrs(true);
         break;
+      case 'start-failed-review':
+        event.preventDefault();
+        startFailedReview();
+        break;
       case 'select-option':
         selectOption(Number(target.dataset.index));
         break;
@@ -1696,6 +2010,10 @@ function bindGlobalEvents() {
       case 'clear-questions-search':
         clearQuestionsSearch();
         break;
+      case 'set-question-filter':
+        questionsFilter = target.dataset.filter;
+        renderQuestionResults();
+        break;
       case 'reset-questions-filters':
         resetQuestionFilters();
         break;
@@ -1704,6 +2022,9 @@ function bindGlobalEvents() {
         break;
       case 'set-palette':
         setPalette(target.dataset.palette);
+        break;
+      case 'set-text-size':
+        setTextSize(target.dataset.size);
         break;
       case 'reset-exam-date':
         resetExamDate();
@@ -1719,6 +2040,12 @@ function bindGlobalEvents() {
         break;
       case 'install-app':
         installApp();
+        break;
+      case 'enable-notifications':
+        requestNotificationPermission();
+        break;
+      case 'test-reminder':
+        testReminder();
         break;
       case 'refresh-app':
         refreshApp();
@@ -1769,6 +2096,24 @@ function bindGlobalEvents() {
     } else if (target.id === 'shuffle-default') {
       state.settings.shuffleOptions = target.checked;
       saveState(state);
+    } else if (target.id === 'reminder-enabled') {
+      state.settings.reminderEnabled = target.checked;
+      saveState(state);
+      if (target.checked && notificationPermission() === 'default') {
+        requestNotificationPermission();
+      }
+      scheduleReminder();
+      renderSettings();
+    } else if (target.id === 'reminder-time') {
+      if (/^([01]\d|2[0-3]):[0-5]\d$/.test(target.value)) {
+        state.settings.reminderTime = target.value;
+        saveState(state);
+        scheduleReminder();
+      }
+    } else if (target.id === 'reminder-sound') {
+      state.settings.reminderSound = target.checked;
+      saveState(state);
+      if (target.checked) playReminderChime();
     } else if (target.id === 'import-file') {
       importProgress(target.files?.[0]);
       target.value = '';
@@ -1859,8 +2204,14 @@ function bindGlobalEvents() {
     if (state.settings.theme === 'auto') applyTheme();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') tickTimer();
+    if (document.visibilityState === 'visible') {
+      tickTimer();
+      scheduleReminder();
+    }
   });
+  document.addEventListener('pointerdown', () => {
+    if (state.settings.reminderSound) ensureAudioContext();
+  }, { passive: true });
   window.addEventListener('offline', () => toast('Sin conexión. La app sigue funcionando.', 'info'));
   window.addEventListener('online', () => toast('Conexión restablecida.', 'success'));
 }

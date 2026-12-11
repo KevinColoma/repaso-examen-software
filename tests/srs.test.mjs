@@ -239,6 +239,10 @@ test('el estado nuevo incluye la fecha del examen y el registro de nuevas', () =
   const fresh = defaultState();
   assert.equal(fresh.settings.examAt, DEFAULT_EXAM_AT);
   assert.equal(fresh.settings.palette, 'clasico');
+  assert.equal(fresh.settings.reminderEnabled, false);
+  assert.equal(fresh.settings.reminderTime, '19:00');
+  assert.equal(fresh.settings.reminderSound, true);
+  assert.equal(fresh.settings.textSize, 'normal');
   assert.deepEqual(fresh.newDays, {});
 
   const imported = parseImport(
@@ -287,4 +291,24 @@ test('el estado nuevo incluye la fecha del examen y el registro de nuevas', () =
     }),
   );
   assert.equal(explicitPaper.settings.palette, 'papel');
+
+  const reminders = parseImport(
+    JSON.stringify({
+      settings: { reminderTime: '99:99', reminderEnabled: true, reminderSound: false },
+      progress: {},
+    }),
+  );
+  assert.equal(reminders.settings.reminderTime, '19:00');
+  assert.equal(reminders.settings.reminderEnabled, true);
+  assert.equal(reminders.settings.reminderSound, false);
+
+  const textSize = parseImport(
+    JSON.stringify({ settings: { textSize: 'xlarge' }, progress: {} }),
+  );
+  assert.equal(textSize.settings.textSize, 'xlarge');
+
+  const invalidTextSize = parseImport(
+    JSON.stringify({ settings: { textSize: 'gigante' }, progress: {} }),
+  );
+  assert.equal(invalidTextSize.settings.textSize, 'normal');
 });

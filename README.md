@@ -57,12 +57,15 @@ GitHub Pages vuelve a construir el sitio automáticamente desde la rama `main`. 
 - **Plan hacia el examen:** cuenta regresiva al **jueves 17 de diciembre de 2026, 13:00** y meta diaria que sube de intensidad según los días restantes y la cobertura. La fecha se puede cambiar en Ajustes.
 - **Repaso de hoy:** cola diaria con preguntas pendientes y nuevas, programación 1 → 3 → intervalos crecientes; los fallos vuelven en 10 minutos. La cantidad de nuevas y repasos la decide el plan del examen.
 - **Práctica libre:** filtro por área o materia, cantidad, barajado de opciones y corrección inmediata.
-- **Simulacro:** preguntas al azar, temporizador, mapa de preguntas, marcado y nota final.
+- **Repaso de falladas:** sesión con las preguntas que has fallado, ordenadas por las más problemáticas.
+- **Simulacro:** entre 10 y 70 preguntas, temporizador, mapa de preguntas, marcado y nota final.
 - **Resultados:** revisión de todas las respuestas, solo falladas, repetición de falladas.
-- **Preguntas y respuestas:** vista compacta del banco completo con buscador por enunciado, respuesta o materia, sin distractores.
-- **Temas:** Papel, Pizarra, Oliva, Tinta y Clásico, cada uno con modo automático, claro y oscuro. Clásico recupera la identidad visual de la versión publicada antes de los temas.
+- **Preguntas y respuestas:** vista compacta del banco completo con buscador, filtros por nuevas/vistas/falladas y resaltado de coincidencias.
+- **Temas:** Papel, Pizarra, Oliva, Tinta y Clásico, cada uno con modo automático, claro y oscuro. Por defecto abre con **Clásico + Automático**; Clásico recupera la identidad visual de la versión publicada antes de los temas.
 - **Progreso:** racha, precisión, cobertura, dominio y desglose por área/materia.
-- **Ajustes:** tema, modo, exportar/importar progreso y borrar datos.
+- **Recordatorios:** aviso diario a la hora elegida, con sonido, cuando la app está abierta o al volver a abrirla. Para avisos con la app cerrada haría falta un servidor push.
+- **Lectura:** tamaño normal, grande o muy grande para enunciados, opciones y banco de preguntas.
+- **Ajustes:** tema, modo, tamaño de lectura, recordatorios, exportar/importar progreso y borrar datos.
 - **PWA:** instalable, offline, sin cuentas.
 
 Atajos de teclado en una sesión: `1-4` o `A-D` para responder, `←`/`→` para navegar, `F` para marcar, `M` para el mapa (examen) y `Esc` para salir.

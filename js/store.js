@@ -1,5 +1,5 @@
-import { DEFAULT_EXAM_AT, NEW_LIMIT_DEFAULT, normalizeProgress } from './srs.js?v=1.6.3';
-import { DEFAULT_PALETTE, PALETTES } from './theme.js?v=1.6.3';
+import { DEFAULT_EXAM_AT, NEW_LIMIT_DEFAULT, normalizeProgress } from './srs.js?v=1.7.1';
+import { DEFAULT_PALETTE, PALETTES } from './theme.js?v=1.7.1';
 
 export const STORAGE_KEY = 'repaso-preguntas-v1';
 export const EXPORT_APP = 'repaso-preguntas';
@@ -19,6 +19,10 @@ export function defaultState() {
       shuffleOptions: true,
       newPerSession: NEW_LIMIT_DEFAULT,
       examAt: DEFAULT_EXAM_AT,
+      reminderEnabled: false,
+      reminderTime: '19:00',
+      reminderSound: true,
+      textSize: 'normal',
     },
     progress: {},
     days: {},
@@ -59,6 +63,12 @@ export function normalizeState(raw) {
   if (rawVersion < 3 && palette === 'papel') palette = base.settings.palette;
   const newPerSession = Number(raw.settings?.newPerSession);
   const examAt = Number(raw.settings?.examAt);
+  const reminderTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.settings?.reminderTime)
+    ? raw.settings.reminderTime
+    : base.settings.reminderTime;
+  const textSize = ['normal', 'large', 'xlarge'].includes(raw.settings?.textSize)
+    ? raw.settings.textSize
+    : base.settings.textSize;
   const settings = {
     theme,
     palette,
@@ -67,6 +77,10 @@ export function normalizeState(raw) {
       ? Math.min(50, Math.max(1, Math.round(newPerSession)))
       : base.settings.newPerSession,
     examAt: Number.isFinite(examAt) && examAt > 0 ? examAt : base.settings.examAt,
+    reminderEnabled: raw.settings?.reminderEnabled === true,
+    reminderTime,
+    reminderSound: raw.settings?.reminderSound !== false,
+    textSize,
   };
 
   const progress = {};

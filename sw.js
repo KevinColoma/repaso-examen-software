@@ -1,14 +1,14 @@
-const VERSION = '1.6.4';
+const VERSION = '1.7.1';
 const CACHE = `repaso-${VERSION}`;
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=1.6.3',
-  './js/app.js?v=1.6.3',
-  './js/store.js?v=1.6.3',
-  './js/srs.js?v=1.6.3',
-  './js/theme.js?v=1.6.3',
-  './js/utils.js?v=1.6.3',
+  './css/styles.css?v=1.7.1',
+  './js/app.js?v=1.7.1',
+  './js/store.js?v=1.7.1',
+  './js/srs.js?v=1.7.1',
+  './js/theme.js?v=1.7.1',
+  './js/utils.js?v=1.7.1',
   './data/questions.json',
   './manifest.webmanifest',
   './icons/icon-192.png',
@@ -41,6 +41,22 @@ self.addEventListener('activate', (event) => {
         ),
       )
       .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clients) {
+        if ('focus' in client) {
+          await client.focus();
+          return;
+        }
+      }
+      if (self.clients.openWindow) await self.clients.openWindow('./');
+    })(),
   );
 });
 

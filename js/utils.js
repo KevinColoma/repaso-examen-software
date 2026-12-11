@@ -24,6 +24,60 @@ export function matchesSearch(text, query) {
   return tokens.every((token) => haystack.includes(token));
 }
 
+function normalizeWithMap(text) {
+  const source = String(text ?? '');
+  const chars = [];
+  const map = [];
+  let offset = 0;
+  for (const char of source) {
+    const normalized = char.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    for (const piece of normalized) {
+      chars.push(piece);
+      map.push({ start: offset, end: offset + char.length });
+    }
+    offset += char.length;
+  }
+  return { normalized: chars.join(''), map, source };
+}
+
+export function highlightText(text, query) {
+  const { normalized, map, source } = normalizeWithMap(text);
+  const tokens = normalizeSearchText(query).trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return escapeHtml(source);
+
+  const ranges = [];
+  for (const token of tokens) {
+    let from = 0;
+    while (from <= normalized.length - token.length) {
+      const index = normalized.indexOf(token, from);
+      if (index < 0) break;
+      const first = map[index];
+      const last = map[index + token.length - 1];
+      if (first && last) ranges.push([first.start, last.end]);
+      from = index + token.length;
+    }
+  }
+  if (!ranges.length) return escapeHtml(source);
+
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged = [];
+  for (const range of ranges) {
+    const previous = merged[merged.length - 1];
+    if (previous && range[0] <= previous[1]) previous[1] = Math.max(previous[1], range[1]);
+    else merged.push([...range]);
+  }
+
+  let html = '';
+  let cursor = 0;
+  for (const [start, end] of merged) {
+    html += escapeHtml(source.slice(cursor, start));
+    html += `<mark>${escapeHtml(source.slice(start, end))}</mark>`;
+    cursor = end;
+  }
+  html += escapeHtml(source.slice(cursor));
+  return html;
+}
+
 export function shuffle(list, random = Math.random) {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i -= 1) {

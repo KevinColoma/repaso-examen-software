@@ -853,6 +853,20 @@ html[data-theme="dark"] .btn.danger {
   border-bottom: 0;
 }
 
+button.tool-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.tool-row:last-child {
+  border-bottom: 0;
+}
+
 .tool-row:hover {
   background: var(--surface);
 }
@@ -1358,7 +1372,7 @@ html[data-theme="dark"] .btn.danger {
 .option-text {
   flex: 1;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.45;
 }
 
@@ -2197,6 +2211,57 @@ html[data-theme="dark"] .btn.danger {
   font-size: 9px;
 }
 
+.filter-chips {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.filter-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.filter-chip span {
+  color: var(--muted);
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-chip.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.filter-chip.is-active span {
+  color: var(--accent);
+}
+
+mark {
+  padding: 0 1px;
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent);
+}
+
 .browse-group {
   margin-top: 15px;
 }
@@ -2245,7 +2310,7 @@ html[data-theme="dark"] .btn.danger {
 
 .browse-question {
   margin: 0 0 3px;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 650;
   line-height: 1.45;
 }
@@ -2253,7 +2318,7 @@ html[data-theme="dark"] .btn.danger {
 .browse-answer {
   margin: 0;
   color: var(--ink-2);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -2687,6 +2752,50 @@ body.in-session .toasts {
 }
 
 /* ---------------------------------------------------------------- */
+/* Tamaño de lectura                                                */
+/* ---------------------------------------------------------------- */
+
+html[data-text-size="large"] .option-text {
+  font-size: 14.5px;
+}
+
+html[data-text-size="xlarge"] .option-text {
+  font-size: 15.5px;
+}
+
+html[data-text-size="large"] .q-text {
+  font-size: 22px;
+}
+
+html[data-text-size="xlarge"] .q-text {
+  font-size: 24px;
+}
+
+html[data-text-size="large"] .browse-question {
+  font-size: 13.5px;
+}
+
+html[data-text-size="xlarge"] .browse-question {
+  font-size: 14.5px;
+}
+
+html[data-text-size="large"] .browse-answer {
+  font-size: 13px;
+}
+
+html[data-text-size="xlarge"] .browse-answer {
+  font-size: 14px;
+}
+
+html[data-text-size="large"] .case-text {
+  font-size: 13px;
+}
+
+html[data-text-size="xlarge"] .case-text {
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------- */
 /* Tema clásico: la identidad visual de la versión publicada antes  */
 /* ---------------------------------------------------------------- */
 
@@ -3016,7 +3125,7 @@ html[data-palette="clasico"] .bottom-nav a.active {
   }
 
   .option-text {
-    font-size: 12px;
+    font-size: 13.5px;
   }
 
   .quiz-footer {
