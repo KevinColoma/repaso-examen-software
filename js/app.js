@@ -98,7 +98,7 @@ let questionsFilter = 'all';
 
 const QUESTION_FILTERS = [
   { id: 'all', label: 'Todas' },
-  { id: 'new', label: 'Nuevas' },
+  { id: 'new', label: 'Sin ver' },
   { id: 'seen', label: 'Vistas' },
   { id: 'failed', label: 'Falladas' },
 ];
@@ -111,7 +111,7 @@ let guardBusy = false;
 let deferredPrompt = null;
 
 const REMINDER_LAST_KEY = 'repaso-reminder-last-v1';
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const UPDATE_ATTEMPT_KEY = 'repaso-update-attempt';
 let updateInProgress = false;
 let updateCheckAt = 0;
@@ -899,7 +899,9 @@ function renderQuestionResults() {
       ? `No hay preguntas que coincidan con «${escapeHtml(questionsQuery.trim())}».`
       : questionsFilter === 'failed'
         ? 'No hay preguntas falladas en esta selección.'
-        : 'No hay preguntas en este filtro.';
+        : questionsFilter === 'new'
+          ? 'No hay preguntas sin ver en esta selección.'
+          : 'No hay preguntas en este filtro.';
     container.innerHTML = `
       <div class="browse-empty">
         <span class="browse-empty-icon">${icon('search')}</span>

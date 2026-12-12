@@ -66,7 +66,7 @@ GitHub Pages vuelve a construir el sitio automáticamente desde la rama `main`. 
 - **Repaso de falladas:** sesión con las preguntas que has fallado, ordenadas por las más problemáticas.
 - **Simulacro:** entre 10 y 70 preguntas, temporizador, mapa de preguntas, marcado y nota final.
 - **Resultados:** revisión de todas las respuestas, solo falladas, repetición de falladas.
-- **Preguntas y respuestas:** vista compacta del banco completo con buscador, filtros por nuevas/vistas/falladas y resaltado de coincidencias.
+- **Preguntas y respuestas:** vista compacta del banco completo con buscador, filtros por sin ver/vistas/falladas y resaltado de coincidencias.
 - **Temas:** Papel, Pizarra, Oliva, Tinta y Clásico, cada uno con modo automático, claro y oscuro. Por defecto abre con **Clásico + Automático**; Clásico recupera la identidad visual de la versión publicada antes de los temas.
 - **Progreso:** racha, precisión, cobertura, dominio y desglose por área/materia.
 - **Recordatorios:** aviso diario a la hora elegida, con sonido, cuando la app está abierta o al volver a abrirla. Para avisos con la app cerrada haría falta un servidor push.
