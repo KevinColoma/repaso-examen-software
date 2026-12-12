@@ -112,7 +112,7 @@ let guardBusy = false;
 let deferredPrompt = null;
 
 const REMINDER_LAST_KEY = 'repaso-reminder-last-v1';
-const APP_VERSION = '1.8.3';
+const APP_VERSION = '1.8.4';
 const UPDATE_ATTEMPT_KEY = 'repaso-update-attempt';
 let updateInProgress = false;
 let updateCheckAt = 0;
@@ -571,6 +571,10 @@ async function renderRoute() {
 
   routePath = path;
   document.body.classList.toggle('in-session', path === '/session');
+  document.body.classList.toggle(
+    'moodle-exam',
+    path === '/session' && session?.mode === 'exam' && session.layout === 'moodle',
+  );
   if (path !== '/session') stopTimer();
   setActiveNav(path);
   window.scrollTo(0, 0);
@@ -1396,8 +1400,7 @@ function renderMoodleQuiz() {
           <span class="quiz-count">${session.index + 1} / ${total}</span>
         </div>
         <div class="quiz-tools">
-          <span class="timer" id="timer">${formatTimer((session.endAt || Date.now()) - Date.now())}</span>
-          <button class="icon-btn flag-btn ${flagged ? 'is-active' : ''}" data-action="toggle-flag" aria-label="Marcar pregunta" aria-pressed="${flagged}">${icon('flag')}</button>
+          <span class="timer" id="timer" data-timer>${formatTimer((session.endAt || Date.now()) - Date.now())}</span>
           <button class="icon-btn moodle-nav-toggle" data-action="toggle-map" aria-label="Navegación del examen" aria-expanded="${session.mapOpen}">${icon('grid')}</button>
         </div>
       </header>
@@ -1405,17 +1408,22 @@ function renderMoodleQuiz() {
       <div class="moodle-layout">
         <main class="moodle-main">
           <section class="moodle-question-card" aria-label="Pregunta ${session.index + 1}">
-            <div class="moodle-qhead">
-              <div>
-                <p class="moodle-eyebrow">Pregunta ${session.index + 1} · ${escapeHtml(q.subjectName)}</p>
+            <div class="moodle-qmeta">
+              <div class="moodle-qmeta-top">
+                <p class="moodle-qnum">Pregunta ${session.index + 1}</p>
                 <p class="moodle-state ${chosen == null ? 'is-unanswered' : 'is-answered'}">${chosen == null ? 'Sin responder aún' : 'Respondida'}</p>
               </div>
-              <div class="moodle-qhead-right">
-                <span class="moodle-points">1 punto</span>
+              <div class="moodle-grade">
+                <span>Puntúa como</span>
+                <strong>1,00</strong>
+              </div>
+              <div class="moodle-flag-slot">
+                <button class="flag-btn moodle-flag-link ${flagged ? 'is-active' : ''}" data-action="toggle-flag" aria-label="Marcar pregunta" aria-pressed="${flagged}">${icon('flag')} <span>Marcar pregunta</span></button>
                 ${flagged ? '<span class="moodle-flag-note">Marcada</span>' : ''}
               </div>
             </div>
-            <div class="moodle-qbody">
+            <div class="moodle-qcontent">
+              <p class="moodle-eyebrow">${escapeHtml(q.subjectName)}</p>
               ${caseData ? `
                 <details class="case-box" id="case-details" ${session.caseOpen ? 'open' : ''}>
                   <summary>
@@ -1448,6 +1456,10 @@ function renderMoodleQuiz() {
           </div>
           <div class="map-legend"><span><i class="legend-dot answered"></i>Respondida</span><span><i class="legend-dot flagged"></i>Marcada</span><span><i class="legend-dot current"></i>Actual</span></div>
           <div class="map-grid moodle-grid">${mapCells()}</div>
+          <div class="moodle-side-time">
+            <span>Tiempo restante</span>
+            <strong class="timer" data-timer>${formatTimer((session.endAt || Date.now()) - Date.now())}</strong>
+          </div>
           <div class="moodle-side-foot">
             <p class="moodle-side-count">${answered} de ${total} respondidas</p>
             <button class="btn primary block" data-action="submit-exam">Terminar intento</button>
@@ -1572,14 +1584,14 @@ function paintAnswerState() {
     flagButton.setAttribute('aria-pressed', String(session.flags.has(session.index)));
   }
 
-  const qheadRight = document.querySelector('.moodle-qhead-right');
-  if (qheadRight) {
-    const note = qheadRight.querySelector('.moodle-flag-note');
+  const flagSlot = document.querySelector('.moodle-flag-slot');
+  if (flagSlot) {
+    const note = flagSlot.querySelector('.moodle-flag-note');
     if (session.flags.has(session.index) && !note) {
       const badge = document.createElement('span');
       badge.className = 'moodle-flag-note';
       badge.textContent = 'Marcada';
-      qheadRight.append(badge);
+      flagSlot.append(badge);
     } else if (!session.flags.has(session.index) && note) {
       note.remove();
     }
@@ -1685,11 +1697,10 @@ function tickTimer() {
     return;
   }
   const remaining = session.endAt - Date.now();
-  const el = document.getElementById('timer');
-  if (el) {
+  document.querySelectorAll('[data-timer]').forEach((el) => {
     el.textContent = formatTimer(remaining);
     el.classList.toggle('is-danger', remaining <= 60_000);
-  }
+  });
   if (remaining <= 0) {
     stopTimer();
     requestFinish(true);
@@ -2061,7 +2072,7 @@ function renderSettings() {
           ${icon('list')}<span>Compacto</span>
         </button>
       </div>
-      <p class="hint">Moodle muestra la pregunta a la izquierda y la navegación a la derecha. En el móvil, la navegación se abre con el botón de cuadrícula. El cambio se aplica al próximo examen.</p>
+      <p class="hint">Moodle muestra la pregunta a la izquierda y la navegación a la derecha. Usa siempre su paleta azul, sin importar el tema activo. En el móvil, la navegación se abre con el botón de cuadrícula. El cambio se aplica al próximo examen.</p>
     </section>
 
     <section class="panel">

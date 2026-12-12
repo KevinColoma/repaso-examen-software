@@ -1704,8 +1704,80 @@ button.tool-row:last-child {
 
 /* Moodle */
 
+body.moodle-exam {
+  color-scheme: light;
+  --paper: #eef3f8;
+  --paper-2: #e2ebf4;
+  --surface: #ffffff;
+  --ink: #1d2125;
+  --ink-2: #495057;
+  --muted: #626f7c;
+  --line: #d7dfe8;
+  --line-strong: #c2ccd8;
+  --accent: #0f6cbf;
+  --accent-2: #0a4f8c;
+  --accent-soft: #d6eaf9;
+  --on-accent: #ffffff;
+  --moodle-panel: #eaf5fc;
+  --moodle-panel-2: #dae7f1;
+  --moodle-muted-strong: #55616d;
+  --moodle-success-strong: #2f6b2c;
+  --moodle-warning-strong: #92400e;
+  --moodle-accent-strong: #0b5a9e;
+  --success: #357a32;
+  --success-soft: #e6f2e5;
+  --danger: #ca3120;
+  --danger-soft: #fbe9e6;
+  --warning: #b45309;
+  --warning-soft: #fdf0df;
+  --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body.moodle-exam .quiz-moodle .moodle-option {
+  border-radius: 3px;
+}
+
+body.moodle-exam .quiz-moodle .moodle-eyebrow,
+body.moodle-exam .quiz-moodle .moodle-side-head strong {
+  color: var(--accent);
+}
+
+body.moodle-exam .moodle-top {
+  background: var(--surface);
+}
+
+body.moodle-exam .quiz-moodle .case-box,
+body.moodle-exam .quiz-moodle .feedback {
+  border-radius: 6px;
+}
+
+body.moodle-exam .quiz-moodle .feedback {
+  border-left-width: 3px;
+}
+
+body.moodle-exam .quiz-moodle .btn,
+body.moodle-exam .dialog .btn {
+  border-radius: 4px;
+}
+
+body.moodle-exam .quiz-moodle .btn.primary,
+body.moodle-exam .dialog .btn.primary {
+  border: 1px solid var(--accent-2);
+  background: var(--accent);
+  box-shadow: none;
+}
+
+body.moodle-exam .dialog .btn.danger {
+  color: #fff8f4;
+}
+
 .quiz-moodle {
   background: var(--paper);
+  color: var(--ink);
 }
 
 .moodle-top .timer {
@@ -1720,24 +1792,84 @@ button.tool-row:last-child {
 }
 
 .moodle-question-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: var(--surface);
+  background: var(--moodle-panel, var(--surface));
   overflow: hidden;
 }
 
-.moodle-qhead {
+.moodle-qmeta {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
   padding: 10px 13px;
   border-bottom: 1px solid var(--line);
-  background: var(--paper-2);
+  background: var(--moodle-panel-2, var(--paper-2));
+}
+
+.moodle-qmeta-top {
+  min-width: 0;
+}
+
+.moodle-qnum {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.moodle-grade {
+  margin-left: auto;
+  text-align: right;
+}
+
+.moodle-grade span {
+  display: block;
+  color: var(--moodle-muted-strong);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.moodle-grade strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.moodle-flag-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.moodle-flag-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--moodle-accent-strong);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.moodle-flag-link .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.moodle-flag-link.is-active {
+  color: var(--moodle-warning-strong);
 }
 
 .moodle-eyebrow {
-  margin: 0 0 2px;
+  margin: 0 0 8px;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 8.5px;
@@ -1750,9 +1882,9 @@ button.tool-row:last-child {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
+  margin: 2px 0 0;
+  color: var(--moodle-muted-strong);
+  font-size: 10.5px;
 }
 
 .moodle-state::before {
@@ -1765,44 +1897,27 @@ button.tool-row:last-child {
 }
 
 .moodle-state.is-answered {
-  color: var(--success);
+  color: var(--moodle-success-strong);
 }
 
 .moodle-state.is-answered::before {
   background: var(--success);
 }
 
-.moodle-qhead-right {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.moodle-points {
-  padding: 2px 6px;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  white-space: nowrap;
-}
-
 .moodle-flag-note {
-  color: var(--warning);
+  color: var(--moodle-warning-strong);
   font-family: var(--font-mono);
   font-size: 8.5px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-.moodle-qbody {
+.moodle-qcontent {
+  min-width: 0;
   padding: 14px;
 }
 
-.moodle-qbody .q-text {
+.moodle-qcontent .q-text {
   margin-bottom: 12px;
   font-size: clamp(17px, 3vw, 20px);
 }
@@ -1943,6 +2058,23 @@ button.tool-row:last-child {
   min-height: 32px;
 }
 
+.moodle-side-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.moodle-side-time .timer {
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
 .moodle-side-foot {
   padding-top: 10px;
   border-top: 1px solid var(--line);
@@ -1975,6 +2107,38 @@ button.tool-row:last-child {
     max-width: 1140px;
     margin: 0 auto;
     padding: 22px 20px 28px;
+  }
+
+  .moodle-question-card {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+
+  .moodle-qmeta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .moodle-qmeta-top,
+  .moodle-grade,
+  .moodle-flag-slot {
+    width: 100%;
+  }
+
+  .moodle-grade {
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .moodle-flag-slot {
+    align-items: flex-start;
+  }
+
+  .moodle-qcontent {
+    padding: 16px 18px;
   }
 
   .moodle-side {

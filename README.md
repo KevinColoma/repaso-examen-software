@@ -65,7 +65,7 @@ GitHub Pages vuelve a construir el sitio automáticamente desde la rama `main`. 
 - **Práctica libre:** filtro por área o materia, cantidad, barajado de opciones y corrección inmediata.
 - **Repaso de falladas:** sesión con las preguntas que has fallado, ordenadas por las más problemáticas.
 - **Repaso por tiempo:** sesión de 5, 10, 15 o 20 minutos que prioriza preguntas sin ver o vistas una o dos veces.
-- **Simulacro:** entre 10 y 70 preguntas, temporizador, mapa de preguntas, marcado y nota final. Dos vistas configurables: **Moodle** (por defecto) y **Compacto**.
+- **Simulacro:** entre 10 y 70 preguntas, temporizador, mapa de preguntas, marcado y nota final. Dos vistas configurables: **Moodle** (por defecto, con su propia paleta azul) y **Compacto**.
 - **Resultados:** revisión de todas las respuestas, solo falladas, repetición de falladas.
 - **Preguntas y respuestas:** vista compacta del banco completo con buscador, filtros por sin ver/vistas/falladas y resaltado de coincidencias.
 - **Temas:** Papel, Pizarra, Oliva, Tinta y Clásico, cada uno con modo automático, claro y oscuro. Por defecto abre con **Clásico + Automático**; Clásico recupera la identidad visual de la versión publicada antes de los temas.
