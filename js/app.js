@@ -95,6 +95,7 @@ let reviewFilter = 'all';
 let questionsQuery = '';
 let questionsSubject = 'all';
 let questionsFilter = 'all';
+let timedReviewMinutes = 10;
 
 const QUESTION_FILTERS = [
   { id: 'all', label: 'Todas' },
@@ -111,7 +112,7 @@ let guardBusy = false;
 let deferredPrompt = null;
 
 const REMINDER_LAST_KEY = 'repaso-reminder-last-v1';
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.8.2';
 const UPDATE_ATTEMPT_KEY = 'repaso-update-attempt';
 let updateInProgress = false;
 let updateCheckAt = 0;
@@ -562,7 +563,7 @@ async function renderRoute() {
     renderRoute();
     return;
   }
-  if (!['/home', '/practice', '/exam', '/session', '/results', '/stats', '/questions', '/settings'].includes(path)) {
+  if (!['/home', '/practice', '/exam', '/session', '/results', '/stats', '/questions', '/timed', '/settings'].includes(path)) {
     history.replaceState(null, '', '#/home');
     renderRoute();
     return;
@@ -581,6 +582,7 @@ async function renderRoute() {
   else if (path === '/results') renderResults();
   else if (path === '/stats') renderStats();
   else if (path === '/questions') renderQuestions(params);
+  else if (path === '/timed') renderTimedReview();
   else if (path === '/settings') renderSettings();
   requestAnimationFrame(() => window.scrollTo(0, 0));
 }
@@ -601,6 +603,25 @@ function getFailedQuestions() {
         (pa.due || 0) - (pb.due || 0)
       );
     });
+}
+
+function getTimedReviewPool() {
+  const ranked = db.questions
+    .map((question) => ({ question, progress: state.progress[question.id] }))
+    .sort((a, b) => {
+      const sa = a.progress?.seen || 0;
+      const sb = b.progress?.seen || 0;
+      if (sa !== sb) return sa - sb;
+      const la = a.progress?.last || 0;
+      const lb = b.progress?.last || 0;
+      return la - lb;
+    });
+  const lowSeen = ranked.filter((entry) => (entry.progress?.seen || 0) <= 2);
+  return (lowSeen.length ? lowSeen : ranked).map((entry) => entry.question);
+}
+
+function timedQuestionCount(minutes) {
+  return Math.max(1, Math.round(minutes / 1.25));
 }
 
 function renderHome() {
@@ -683,8 +704,13 @@ function renderHome() {
         <span class="tool-copy"><strong>Repaso de falladas</strong><small>${failed.length ? 'Preguntas que has fallado al menos una vez.' : 'Aún no hay falladas registradas.'}</small></span>
         <span class="tool-meta">${failed.length}</span>
       </button>
-      <a class="tool-row" href="#/questions">
+      <a class="tool-row" href="#/timed">
         <span class="tool-index">04</span>
+        <span class="tool-copy"><strong>Repaso por tiempo</strong><small>Sin ver o poco vistas, en una sesión corta.</small></span>
+        <span class="tool-meta">5–20 min</span>
+      </a>
+      <a class="tool-row" href="#/questions">
+        <span class="tool-index">05</span>
         <span class="tool-copy"><strong>Preguntas y respuestas</strong><small>Banco completo con buscador.</small></span>
         <span class="tool-meta">${db.meta.total}</span>
       </a>
@@ -1004,6 +1030,71 @@ function renderPracticeSetup(params) {
       <div class="notice">${icon('info')} Cada respuesta actualiza tu repaso espaciado.</div>
       <button class="btn primary block" type="submit" ${available === 0 ? 'disabled' : ''}>${icon('play')} Empezar práctica</button>
     </form>`;
+}
+
+function timedReviewSummary() {
+  const pool = getTimedReviewPool();
+  const count = Math.min(timedQuestionCount(timedReviewMinutes), pool.length);
+  return `${count} preguntas · ~${timedReviewMinutes} min · ${pool.length} disponibles`;
+}
+
+function renderTimedReview() {
+  const pool = getTimedReviewPool();
+  if (!pool.length) {
+    app.innerHTML = `
+      <a class="back-link" href="#/home">${icon('arrowLeft')} Inicio</a>
+      <div class="browse-empty">
+        <strong>No hay preguntas disponibles</strong>
+        <a class="btn small" href="#/home">Volver</a>
+      </div>`;
+    return;
+  }
+  const minutes = [5, 10, 15, 20];
+  app.innerHTML = `
+    <a class="back-link" href="#/home">${icon('arrowLeft')} Inicio</a>
+    <header class="page-head">
+      <p class="kicker">Repaso</p>
+      <h1>Repaso por tiempo</h1>
+      <p>Prioriza las preguntas sin ver y después las que solo has visto una o dos veces.</p>
+    </header>
+    <section class="panel">
+      <p class="kicker">Duración</p>
+      <div class="time-options">
+        ${minutes.map((value) => `
+          <button class="time-option ${timedReviewMinutes === value ? 'is-active' : ''}" type="button" data-action="set-timed-minutes" data-minutes="${value}">
+            <strong>${value}</strong><span>min</span>
+          </button>`).join('')}
+      </div>
+      <p class="hint" id="timed-summary">${escapeHtml(timedReviewSummary())}</p>
+      <div class="notice">${icon('info')} Corrección inmediata. La duración es estimada y puedes salir cuando quieras.</div>
+      <button class="btn primary block" type="button" data-action="start-timed-review">Empezar repaso</button>
+    </section>`;
+}
+
+function setTimedMinutes(minutes) {
+  if (![5, 10, 15, 20].includes(minutes)) return;
+  timedReviewMinutes = minutes;
+  document.querySelectorAll('[data-action="set-timed-minutes"]').forEach((button) => {
+    button.classList.toggle('is-active', Number(button.dataset.minutes) === minutes);
+  });
+  const summary = document.getElementById('timed-summary');
+  if (summary) summary.textContent = timedReviewSummary();
+}
+
+function startTimedReview() {
+  const pool = getTimedReviewPool();
+  if (!pool.length) {
+    toast('No hay preguntas para repasar.');
+    return;
+  }
+  const count = Math.min(timedQuestionCount(timedReviewMinutes), pool.length);
+  startSession({
+    mode: 'practice',
+    pool: pool.slice(0, count),
+    count,
+    shuffleOptions: state.settings.shuffleOptions,
+    subjectLabel: `Repaso ${timedReviewMinutes} min`,
+  });
 }
 
 function renderExamSetup(params) {
@@ -2072,6 +2163,13 @@ function bindGlobalEvents() {
       case 'start-failed-review':
         event.preventDefault();
         startFailedReview();
+        break;
+      case 'set-timed-minutes':
+        setTimedMinutes(Number(target.dataset.minutes));
+        break;
+      case 'start-timed-review':
+        event.preventDefault();
+        startTimedReview();
         break;
       case 'select-option':
         selectOption(Number(target.dataset.index));

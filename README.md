@@ -64,6 +64,7 @@ GitHub Pages vuelve a construir el sitio automáticamente desde la rama `main`. 
 - **Repaso de hoy:** cola diaria con preguntas pendientes y nuevas, programación 1 → 3 → intervalos crecientes; los fallos vuelven en 10 minutos. La cantidad de nuevas y repasos la decide el plan del examen.
 - **Práctica libre:** filtro por área o materia, cantidad, barajado de opciones y corrección inmediata.
 - **Repaso de falladas:** sesión con las preguntas que has fallado, ordenadas por las más problemáticas.
+- **Repaso por tiempo:** sesión de 5, 10, 15 o 20 minutos que prioriza preguntas sin ver o vistas una o dos veces.
 - **Simulacro:** entre 10 y 70 preguntas, temporizador, mapa de preguntas, marcado y nota final.
 - **Resultados:** revisión de todas las respuestas, solo falladas, repetición de falladas.
 - **Preguntas y respuestas:** vista compacta del banco completo con buscador, filtros por sin ver/vistas/falladas y resaltado de coincidencias.

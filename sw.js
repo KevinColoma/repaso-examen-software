@@ -1,10 +1,10 @@
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const CACHE = `repaso-${VERSION}`;
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=1.8.0',
-  './js/app.js?v=1.8.1',
+  './css/styles.css?v=1.8.2',
+  './js/app.js?v=1.8.2',
   './js/store.js?v=1.7.1',
   './js/srs.js?v=1.7.1',
   './js/theme.js?v=1.7.1',
