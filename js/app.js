@@ -22,7 +22,7 @@ import {
   parseImport,
   removeState,
   saveState,
-} from './store.js?v=1.7.1';
+} from './store.js?v=1.8.3';
 import {
   DEFAULT_EXAM_AT,
   buildSrsQueue,
@@ -112,7 +112,7 @@ let guardBusy = false;
 let deferredPrompt = null;
 
 const REMINDER_LAST_KEY = 'repaso-reminder-last-v1';
-const APP_VERSION = '1.8.2';
+const APP_VERSION = '1.8.3';
 const UPDATE_ATTEMPT_KEY = 'repaso-update-attempt';
 let updateInProgress = false;
 let updateCheckAt = 0;
@@ -1226,6 +1226,7 @@ function startSession({
     caseOpen: false,
     mapOpen: false,
     subjectLabel,
+    layout: mode === 'exam' ? state.settings.examLayout : null,
   };
   reviewFilter = 'all';
   go('#/session');
@@ -1304,6 +1305,10 @@ function renderQuiz() {
     go('#/home');
     return;
   }
+  if (session.mode === 'exam' && session.layout === 'moodle') {
+    renderMoodleQuiz();
+    return;
+  }
   const item = currentItem();
   const q = item.question;
   const chosen = session.answers[session.index];
@@ -1370,6 +1375,97 @@ function renderQuiz() {
   ensureTimer();
 }
 
+function renderMoodleQuiz() {
+  const item = currentItem();
+  const q = item.question;
+  const chosen = session.answers[session.index];
+  const caseData = q.caseId ? db.cases.find((c) => c.id === q.caseId) : null;
+  const caseTotal = q.caseId ? questionsForCase(q.caseId).length : 0;
+  const total = session.items.length;
+  const answered = session.answers.filter((answer) => answer != null).length;
+  const flagged = session.flags.has(session.index);
+  const nextLabel = session.index === total - 1 ? 'Entregar' : 'Siguiente';
+  const progress = Math.round(((session.index + 1) / total) * 100);
+
+  app.innerHTML = `
+    <div class="quiz quiz-moodle${session.mapOpen ? ' moodle-map-open' : ''}">
+      <header class="quiz-top moodle-top">
+        <button class="icon-btn" data-action="quit-session" aria-label="Salir del examen">${icon('x')}</button>
+        <div class="quiz-center">
+          <span class="mode-pill mode-exam">Simulacro</span>
+          <span class="quiz-count">${session.index + 1} / ${total}</span>
+        </div>
+        <div class="quiz-tools">
+          <span class="timer" id="timer">${formatTimer((session.endAt || Date.now()) - Date.now())}</span>
+          <button class="icon-btn flag-btn ${flagged ? 'is-active' : ''}" data-action="toggle-flag" aria-label="Marcar pregunta" aria-pressed="${flagged}">${icon('flag')}</button>
+          <button class="icon-btn moodle-nav-toggle" data-action="toggle-map" aria-label="Navegación del examen" aria-expanded="${session.mapOpen}">${icon('grid')}</button>
+        </div>
+      </header>
+      <div class="progress-track"><span style="width:${progress}%"></span></div>
+      <div class="moodle-layout">
+        <main class="moodle-main">
+          <section class="moodle-question-card" aria-label="Pregunta ${session.index + 1}">
+            <div class="moodle-qhead">
+              <div>
+                <p class="moodle-eyebrow">Pregunta ${session.index + 1} · ${escapeHtml(q.subjectName)}</p>
+                <p class="moodle-state ${chosen == null ? 'is-unanswered' : 'is-answered'}">${chosen == null ? 'Sin responder aún' : 'Respondida'}</p>
+              </div>
+              <div class="moodle-qhead-right">
+                <span class="moodle-points">1 punto</span>
+                ${flagged ? '<span class="moodle-flag-note">Marcada</span>' : ''}
+              </div>
+            </div>
+            <div class="moodle-qbody">
+              ${caseData ? `
+                <details class="case-box" id="case-details" ${session.caseOpen ? 'open' : ''}>
+                  <summary>
+                    <span class="case-icon">${icon('book')}</span>
+                    <span class="case-summary"><strong>Caso de estudio</strong><small>${escapeHtml(caseData.title)}</small></span>
+                    ${icon('chevronRight', 'case-chevron')}
+                  </summary>
+                  <div class="case-text">${escapeHtml(caseData.text)}</div>
+                </details>` : ''}
+              ${q.casePart ? `<p class="moodle-instruction moodle-part">Parte ${q.casePart} de ${caseTotal}</p>` : q.topic ? `<p class="topic-label">${escapeHtml(q.topic)}</p>` : ''}
+              <h1 class="q-text">${escapeHtml(q.question)}</h1>
+              <p class="moodle-instruction">Seleccione una:</p>
+              <div class="options moodle-options" id="options" role="radiogroup" aria-label="Alternativas">
+                ${item.options.map((option, index) => `
+                  <button class="option moodle-option" data-action="select-option" data-index="${index}" role="radio" aria-checked="${chosen === index}">
+                    <span class="moodle-radio" aria-hidden="true"></span>
+                    <span class="option-letter">${'ABCD'[index]}</span>
+                    <span class="option-text">${escapeHtml(option.text)}</span>
+                    <span class="option-state"></span>
+                  </button>`).join('')}
+              </div>
+              <div class="feedback" id="feedback" role="status" aria-live="polite" hidden></div>
+            </div>
+          </section>
+        </main>
+        <aside class="moodle-side" id="moodle-side" aria-label="Navegación del cuestionario">
+          <div class="moodle-side-head">
+            <div><strong>Navegación por el cuestionario</strong><small class="map-subtitle">${answered} de ${total} respondidas</small></div>
+            <button class="icon-btn moodle-side-close" data-action="close-map" aria-label="Cerrar navegación">${icon('x')}</button>
+          </div>
+          <div class="map-legend"><span><i class="legend-dot answered"></i>Respondida</span><span><i class="legend-dot flagged"></i>Marcada</span><span><i class="legend-dot current"></i>Actual</span></div>
+          <div class="map-grid moodle-grid">${mapCells()}</div>
+          <div class="moodle-side-foot">
+            <p class="moodle-side-count">${answered} de ${total} respondidas</p>
+            <button class="btn primary block" data-action="submit-exam">Terminar intento</button>
+          </div>
+        </aside>
+      </div>
+      <div class="moodle-backdrop" data-action="close-map" ${session.mapOpen ? '' : 'hidden'}></div>
+      <footer class="quiz-footer moodle-footer">
+        <button class="btn ghost" data-action="prev-question" ${session.index === 0 ? 'disabled' : ''}>${icon('arrowLeft')} <span class="footer-label">Anterior</span></button>
+        <span class="footer-hint">${answered} de ${total} respondidas</span>
+        <button class="btn primary" data-action="next-question">${nextLabel} ${icon('arrowRight')}</button>
+      </footer>
+    </div>`;
+
+  paintAnswerState();
+  ensureTimer();
+}
+
 function mapOverlay() {
   return `
     <div class="map-overlay" id="map-overlay" ${session.mapOpen ? '' : 'hidden'}>
@@ -1397,12 +1493,15 @@ function mapCells() {
 }
 
 function refreshMap() {
-  const overlay = document.getElementById('map-overlay');
-  if (!overlay || overlay.hidden) return;
-  const grid = overlay.querySelector('.map-grid');
-  if (grid) grid.innerHTML = mapCells();
-  const subtitle = overlay.querySelector('.map-subtitle');
-  if (subtitle) subtitle.textContent = `${session.answers.filter((a) => a != null).length} de ${session.items.length} respondidas`;
+  if (!session) return;
+  const answered = session.answers.filter((answer) => answer != null).length;
+  const summary = `${answered} de ${session.items.length} respondidas`;
+  document.querySelectorAll('#map-overlay .map-grid, .quiz-moodle .map-grid').forEach((grid) => {
+    grid.innerHTML = mapCells();
+  });
+  document.querySelectorAll('#map-overlay .map-subtitle, .quiz-moodle .map-subtitle, .quiz-moodle .moodle-side-count').forEach((el) => {
+    el.textContent = summary;
+  });
 }
 
 function paintAnswerState() {
@@ -1435,6 +1534,14 @@ function paintAnswerState() {
     }
   });
 
+  const moodleState = document.querySelector('.moodle-state');
+  if (moodleState) {
+    const answered = chosen != null;
+    moodleState.textContent = answered ? 'Respondida' : 'Sin responder aún';
+    moodleState.classList.toggle('is-answered', answered);
+    moodleState.classList.toggle('is-unanswered', !answered);
+  }
+
   const feedback = document.getElementById('feedback');
   if (feedback) {
     if (!isExam && chosen != null) {
@@ -1463,6 +1570,19 @@ function paintAnswerState() {
   if (flagButton) {
     flagButton.classList.toggle('is-active', session.flags.has(session.index));
     flagButton.setAttribute('aria-pressed', String(session.flags.has(session.index)));
+  }
+
+  const qheadRight = document.querySelector('.moodle-qhead-right');
+  if (qheadRight) {
+    const note = qheadRight.querySelector('.moodle-flag-note');
+    if (session.flags.has(session.index) && !note) {
+      const badge = document.createElement('span');
+      badge.className = 'moodle-flag-note';
+      badge.textContent = 'Marcada';
+      qheadRight.append(badge);
+    } else if (!session.flags.has(session.index) && note) {
+      note.remove();
+    }
   }
 
   refreshMap();
@@ -1533,6 +1653,16 @@ function toggleFlag() {
 function toggleMap(force) {
   if (!session || session.mode !== 'exam') return;
   session.mapOpen = typeof force === 'boolean' ? force : !session.mapOpen;
+  const moodle = document.querySelector('.quiz-moodle');
+  if (moodle) {
+    moodle.classList.toggle('moodle-map-open', session.mapOpen);
+    const backdrop = moodle.querySelector('.moodle-backdrop');
+    if (backdrop) backdrop.hidden = !session.mapOpen;
+    const toggle = moodle.querySelector('.moodle-nav-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', String(session.mapOpen));
+    if (session.mapOpen) refreshMap();
+    return;
+  }
   const overlay = document.getElementById('map-overlay');
   if (!overlay) return;
   overlay.hidden = !session.mapOpen;
@@ -1921,6 +2051,20 @@ function renderSettings() {
     </section>
 
     <section class="panel">
+      <h2>Diseño del examen</h2>
+      <p class="muted">Solo cambia la vista del simulacro. Práctica, repaso y resultados no cambian.</p>
+      <div class="segmented">
+        <button type="button" class="${state.settings.examLayout === 'moodle' ? 'is-active' : ''}" data-action="set-exam-layout" data-layout="moodle">
+          ${icon('grid')}<span>Moodle</span>
+        </button>
+        <button type="button" class="${state.settings.examLayout === 'compact' ? 'is-active' : ''}" data-action="set-exam-layout" data-layout="compact">
+          ${icon('list')}<span>Compacto</span>
+        </button>
+      </div>
+      <p class="hint">Moodle muestra la pregunta a la izquierda y la navegación a la derecha. En el móvil, la navegación se abre con el botón de cuadrícula. El cambio se aplica al próximo examen.</p>
+    </section>
+
+    <section class="panel">
       <div class="block-head">
         <h2>Recordatorios</h2>
         <span class="phase-label">${escapeHtml(permissionLabel)}</span>
@@ -2022,6 +2166,13 @@ function setTextSize(size) {
   state.settings.textSize = size;
   saveState(state);
   applyTheme();
+  renderSettings();
+}
+
+function setExamLayout(layout) {
+  if (!['moodle', 'compact'].includes(layout)) return;
+  state.settings.examLayout = layout;
+  saveState(state);
   renderSettings();
 }
 
@@ -2227,6 +2378,9 @@ function bindGlobalEvents() {
         break;
       case 'set-text-size':
         setTextSize(target.dataset.size);
+        break;
+      case 'set-exam-layout':
+        setExamLayout(target.dataset.layout);
         break;
       case 'reset-exam-date':
         resetExamDate();

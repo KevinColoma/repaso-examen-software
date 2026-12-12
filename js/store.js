@@ -23,6 +23,7 @@ export function defaultState() {
       reminderTime: '19:00',
       reminderSound: true,
       textSize: 'normal',
+      examLayout: 'moodle',
     },
     progress: {},
     days: {},
@@ -69,6 +70,9 @@ export function normalizeState(raw) {
   const textSize = ['normal', 'large', 'xlarge'].includes(raw.settings?.textSize)
     ? raw.settings.textSize
     : base.settings.textSize;
+  const examLayout = ['moodle', 'compact'].includes(raw.settings?.examLayout)
+    ? raw.settings.examLayout
+    : base.settings.examLayout;
   const settings = {
     theme,
     palette,
@@ -81,6 +85,7 @@ export function normalizeState(raw) {
     reminderTime,
     reminderSound: raw.settings?.reminderSound !== false,
     textSize,
+    examLayout,
   };
 
   const progress = {};

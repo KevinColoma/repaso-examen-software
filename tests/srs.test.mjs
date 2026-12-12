@@ -311,4 +311,16 @@ test('el estado nuevo incluye la fecha del examen y el registro de nuevas', () =
     JSON.stringify({ settings: { textSize: 'gigante' }, progress: {} }),
   );
   assert.equal(invalidTextSize.settings.textSize, 'normal');
+
+  assert.equal(fresh.settings.examLayout, 'moodle');
+
+  const compactExam = parseImport(
+    JSON.stringify({ settings: { examLayout: 'compact' }, progress: {} }),
+  );
+  assert.equal(compactExam.settings.examLayout, 'compact');
+
+  const invalidExamLayout = parseImport(
+    JSON.stringify({ settings: { examLayout: 'clasico' }, progress: {} }),
+  );
+  assert.equal(invalidExamLayout.settings.examLayout, 'moodle');
 });
