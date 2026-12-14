@@ -112,7 +112,7 @@ let guardBusy = false;
 let deferredPrompt = null;
 
 const REMINDER_LAST_KEY = 'repaso-reminder-last-v1';
-const APP_VERSION = '1.8.4';
+const APP_VERSION = '1.8.5';
 const UPDATE_ATTEMPT_KEY = 'repaso-update-attempt';
 let updateInProgress = false;
 let updateCheckAt = 0;
@@ -1014,6 +1014,47 @@ function setupSelection(params) {
   return 'all';
 }
 
+function focusSelect() {
+  return `
+    <select name="focus" data-focus-select aria-label="Enfoque">
+      <option value="all" selected>Todo el banco</option>
+      <option value="weak">Reforzar debilidades</option>
+    </select>`;
+}
+
+function getWeaknessQuestions(selection = 'all') {
+  const base = questionsForSelection(db, selection);
+  const failed = [];
+  const lowSeen = [];
+  const unseen = [];
+  base.forEach((question) => {
+    const progress = state.progress[question.id];
+    const seen = progress?.seen || 0;
+    const wrong = progress?.wrong || 0;
+    const lapses = progress?.lapses || 0;
+    const last = progress?.last || 0;
+    if (wrong > 0) failed.push({ question, wrong, lapses, last });
+    else if (seen > 0 && seen <= 2) lowSeen.push({ question, seen, last });
+    else if (seen === 0) unseen.push({ question });
+  });
+  failed.sort((a, b) => b.wrong - a.wrong || b.lapses - a.lapses || a.last - b.last);
+  lowSeen.sort((a, b) => a.seen - b.seen || a.last - b.last);
+  return [...failed, ...lowSeen, ...shuffle(unseen)].map((entry) => entry.question);
+}
+
+function getSelectionPool(selection, focus) {
+  return focus === 'weak' ? getWeaknessQuestions(selection) : questionsForSelection(db, selection);
+}
+
+function availableLabel(available, focus) {
+  if (focus === 'weak') {
+    return available > 0
+      ? `${available} preguntas para reforzar debilidades`
+      : 'No hay preguntas para reforzar en esta selección.';
+  }
+  return `${available} preguntas disponibles`;
+}
+
 function renderPracticeSetup(params) {
   const selected = setupSelection(params);
   const available = questionsForSelection(db, selected).length;
@@ -1026,6 +1067,8 @@ function renderPracticeSetup(params) {
     </header>
     <form class="panel form" id="practice-form" data-mode="practice">
       <label class="field"><span>Materia</span>${subjectSelect(selected)}</label>
+      <label class="field"><span>Enfoque</span>${focusSelect()}</label>
+      <p class="hint" data-focus-hint hidden>Incluye preguntas sin ver, vistas 1 o 2 veces y falladas; prioriza las falladas.</p>
       <div class="field-row">
         <label class="field"><span>Cantidad</span><select name="count" id="practice-count">${countOptions(available, 'practice')}</select></label>
         <label class="check-field"><input type="checkbox" name="shuffle" ${state.settings.shuffleOptions ? 'checked' : ''}><span>Barajar opciones</span></label>
@@ -1113,6 +1156,8 @@ function renderExamSetup(params) {
     </header>
     <form class="panel form" id="exam-form" data-mode="exam">
       <label class="field"><span>Materia</span>${subjectSelect(selected)}</label>
+      <label class="field"><span>Enfoque</span>${focusSelect()}</label>
+      <p class="hint" data-focus-hint hidden>Incluye preguntas sin ver, vistas 1 o 2 veces y falladas; prioriza las falladas.</p>
       <div class="field-row">
         <label class="field"><span>Cantidad</span><select name="count" id="exam-count">${countOptions(available, 'exam')}</select></label>
         <label class="field"><span>Tiempo</span>
@@ -1135,11 +1180,14 @@ function renderExamSetup(params) {
 function refreshCountOptions(form) {
   const mode = form.dataset.mode || 'practice';
   const selection = form.elements.subject.value;
-  const available = questionsForSelection(db, selection).length;
+  const focus = form.elements.focus?.value === 'weak' ? 'weak' : 'all';
+  const available = getSelectionPool(selection, focus).length;
   const count = form.elements.count;
   count.innerHTML = countOptions(available, mode);
   const hint = form.querySelector('[data-available]');
-  if (hint) hint.textContent = `${available} preguntas disponibles`;
+  if (hint) hint.textContent = availableLabel(available, focus);
+  const focusHint = form.querySelector('[data-focus-hint]');
+  if (focusHint) focusHint.hidden = focus !== 'weak';
   const submit = form.querySelector('button[type="submit"]');
   if (submit) submit.disabled = available === 0;
 }
@@ -1147,36 +1195,50 @@ function refreshCountOptions(form) {
 function startPracticeFromForm(form) {
   const data = new FormData(form);
   const selection = String(data.get('subject') || 'all');
-  const pool = questionsForSelection(db, selection);
-  const count = data.get('count') === 'all' ? pool.length : Math.min(Number(data.get('count')), pool.length);
+  const focus = data.get('focus') === 'weak' ? 'weak' : 'all';
+  const fullPool = getSelectionPool(selection, focus);
+  const count = data.get('count') === 'all'
+    ? fullPool.length
+    : Math.min(Number(data.get('count')), fullPool.length);
+  const pool = focus === 'weak' ? fullPool.slice(0, count) : fullPool;
   const shuffleOptions = form.elements.shuffle.checked;
   state.settings.shuffleOptions = shuffleOptions;
   saveState(state);
+  const selectionLabel = subjectSelectionLabel(selection, db);
   startSession({
     mode: 'practice',
     pool,
     count,
     shuffleOptions,
-    subjectLabel: subjectSelectionLabel(selection, db),
+    subjectLabel: focus === 'weak'
+      ? `Reforzar debilidades · ${selectionLabel}`
+      : selectionLabel,
   });
 }
 
 function startExamFromForm(form) {
   const data = new FormData(form);
   const selection = String(data.get('subject') || 'all');
-  const pool = questionsForSelection(db, selection);
-  const count = data.get('count') === 'all' ? pool.length : Math.min(Number(data.get('count')), pool.length);
+  const focus = data.get('focus') === 'weak' ? 'weak' : 'all';
+  const fullPool = getSelectionPool(selection, focus);
+  const count = data.get('count') === 'all'
+    ? fullPool.length
+    : Math.min(Number(data.get('count')), fullPool.length);
+  const pool = focus === 'weak' ? fullPool.slice(0, count) : fullPool;
   const minutes = Math.max(1, Number(data.get('minutes')) || 60);
   const shuffleOptions = form.elements.shuffle.checked;
   state.settings.shuffleOptions = shuffleOptions;
   saveState(state);
+  const selectionLabel = subjectSelectionLabel(selection, db);
   startSession({
     mode: 'exam',
     pool,
     count,
     minutes,
     shuffleOptions,
-    subjectLabel: subjectSelectionLabel(selection, db),
+    subjectLabel: focus === 'weak'
+      ? `Reforzar debilidades · ${selectionLabel}`
+      : selectionLabel,
   });
 }
 
@@ -2446,7 +2508,7 @@ function bindGlobalEvents() {
     if (target.id === 'questions-subject') {
       questionsSubject = target.value;
       renderQuestionResults();
-    } else if (target.matches('[data-subject-select]')) {
+    } else if (target.matches('[data-subject-select], [data-focus-select]')) {
       const form = target.closest('form');
       if (form) refreshCountOptions(form);
     } else if (target.id === 'exam-at') {
